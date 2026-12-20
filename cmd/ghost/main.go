@@ -17,11 +17,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const version = "1.5.0-alpha"
+const version = "1.6.0-alpha"
 
 var m machine.Machine = machine.NewNativeMachine()
 
-var mcpMode bool
+var (
+	mcpMode   bool
+	noBrowser bool
+)
 
 var rootCmd = &cobra.Command{
 	Use:     "ghost",
@@ -30,9 +33,10 @@ var rootCmd = &cobra.Command{
 	Long: `GhostOperator is a high-performance, local-first visual automation agent.
 Powered by Grid Vision System™ and Ollama for sub-pixel AI precision.
 
-Run without arguments to launch the local dashboard on http://127.0.0.1:7474,
-or pass --mcp to expose GhostOperator as a Model Context Protocol (MCP)
-server over stdio for Claude Code, Cursor and Windsurf.`,
+Run without arguments to launch the local dashboard on http://127.0.0.1:7474
+(the default browser opens automatically; pass --no-browser to skip that in
+headless/CI environments), or pass --mcp to expose GhostOperator as a Model
+Context Protocol (MCP) server over stdio for Claude Code, Cursor and Windsurf.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		if mcpMode {
 			runMCPServer()
@@ -156,7 +160,7 @@ func launchGUI() {
 		fmt.Println()
 	}
 
-	ui.ShowDashboard(version, cfg, m, startAgent)
+	ui.ShowDashboard(version, cfg, m, startAgent, !noBrowser)
 }
 
 // runMCPServer starts the Model Context Protocol stdio server.
@@ -190,6 +194,7 @@ func runMCPServer() {
 func init() {
 	rootCmd.AddCommand(startCmd)
 	rootCmd.Flags().BoolVar(&mcpMode, "mcp", false, "Run as Model Context Protocol (MCP) stdio server for Claude Code / Cursor / Windsurf")
+	rootCmd.Flags().BoolVar(&noBrowser, "no-browser", false, "Do not auto-open the dashboard in the default browser (headless / CI)")
 }
 
 func main() {

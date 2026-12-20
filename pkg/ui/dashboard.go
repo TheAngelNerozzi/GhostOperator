@@ -405,11 +405,20 @@ func NewHandler(version string, cfg *config.AppConfig, m machine.Machine, onStar
 	// CORDIC cubic Bezier executor, no Ollama involved.
 	registerActEndpoints(mux, cfg, &cfgMu, m)
 
+	// ── Arcade Mode Endpoints (v1.6.0) ──
+	// Keep-Alive Ghost (presence micro-arc), 1-Click MCP auto-installer and
+	// the Magic Action Recorder — all POST endpoints CSRF protected.
+	registerKeepAliveEndpoints(mux, cfg, &cfgMu, m)
+	registerMCPEndpoints(mux)
+	registerRecordEndpoints(mux, cfg, &cfgMu, m)
+
 	return mux
 }
 
-// ShowDashboard launches the Ghost Mode web UI in the default browser.
-func ShowDashboard(version string, cfg *config.AppConfig, m machine.Machine, onStart func(string, func(string)) error) {
+// ShowDashboard launches the Ghost Mode web UI and, when openBrowser is
+// true, opens it in the user's default browser right after the HTTP
+// listener is ready (rundll32 on Windows, open on macOS, xdg-open on Linux).
+func ShowDashboard(version string, cfg *config.AppConfig, m machine.Machine, onStart func(string, func(string)) error, openBrowser bool) {
 	handler := NewHandler(version, cfg, m, onStart)
 
 	// Find a free port
@@ -424,9 +433,18 @@ func ShowDashboard(version string, cfg *config.AppConfig, m machine.Machine, onS
 
 	addr := "http://" + listener.Addr().String()
 	fmt.Printf("\033[1;32m[UI]\033[0m Ghost Mode UI → %s\n", addr)
+	if openBrowser {
+		fmt.Println("\033[1;36m[UI]\033[0m Opening the dashboard in your default browser... (pass --no-browser to disable)")
+	} else {
+		fmt.Println("\033[1;36m[UI]\033[0m Browser auto-launch disabled (--no-browser).")
+	}
 
-	// Open browser after a short delay
+	// Open the browser only after the listener above is already accepting
+	// connections, so the very first page load never hits a refused socket.
 	go func() {
+		if !openBrowser {
+			return
+		}
 		time.Sleep(500 * time.Millisecond)
 		var cmd *exec.Cmd
 		switch runtime.GOOS {

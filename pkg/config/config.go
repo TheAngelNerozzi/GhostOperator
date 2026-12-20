@@ -48,6 +48,23 @@ func ensureConfigDir(path string) error {
         return os.MkdirAll(dir, 0700)
 }
 
+// MissionsDir returns the directory where recorded Magic Action missions are
+// stored (<user config dir>/ghostoperator/missions), creating it with 0700
+// permissions on first use. Mission files themselves are written with 0600.
+func MissionsDir() string {
+        dir, err := os.UserConfigDir()
+        if err != nil {
+                dir = filepath.Join(os.TempDir(), "ghostoperator")
+        } else {
+                dir = filepath.Join(dir, "ghostoperator")
+        }
+        missions := filepath.Join(dir, "missions")
+        if err := os.MkdirAll(missions, 0700); err != nil {
+                return dir // storage will fail later with a clear error
+        }
+        return missions
+}
+
 // Load reads the config file or returns defaults.
 func Load() *AppConfig {
         defaultCfg := &AppConfig{

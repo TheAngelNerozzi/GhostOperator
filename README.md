@@ -1,6 +1,6 @@
 <div align="center">
 
-# 👻 GhostOperator (GO) v1.5.0-alpha
+# 👻 GhostOperator (GO) v1.6.0-alpha
 **The High-Performance Visual Automation Agent for Desktop Ecosystems**  
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](https://opensource.org/licenses/MIT)
 [![Go Report Card](https://goreportcard.com/badge/github.com/TheAngelNerozzi/ghostoperator)](https://goreportcard.com/report/github.com/TheAngelNerozzi/ghostoperator)
@@ -16,6 +16,7 @@ GhostOperator is a highly optimized, fully open-source autonomous agent designed
 
 ## 🚀 Features
 
+- 🎮 **Arcade Mode (New in v1.6.0)**: A game-like, zero-friction landing experience — **Magic Mission Cards** (☕ Stay-Awake keep-alive ghost, 🔌 1-Click Claude/Cursor MCP auto-installer with safe config backup, 🎯 Point & Shoot playground, 🧠 AI Brain Check), a **Magic Action Recorder** (🔴 record your clicks → ▶️ replay at 🐢/🐇/⚡ speeds), a 30-second guided tour and an auto-opened browser (`--no-browser` to disable).
 - 🧠 **Ollama Integration**: Reasoning-powered automation parsing using local models like Moondream.
 - 🔌 **Native MCP Server (`ghost --mcp`)**: Exposes GhostOperator as a Model Context Protocol tool provider over stdio for **Claude Code**, **Cursor** and **Windsurf** — zero external daemons, pure JSON-RPC 2.0.
 - 💤 **Simulation / Fallback Mode**: On a fresh machine without Ollama, the binary *never panics or silently closes*: it logs a friendly warning, boots the dashboard anyway and reports `"ollama_connected": false` on `/api/health` so the UI can show a clean setup banner.
@@ -77,7 +78,7 @@ CGO_ENABLED=0 go build -ldflags "-s -w" -o ghost.exe ./cmd/ghost
 CGO_ENABLED=0 go build -ldflags "-s -w" -o ghost ./cmd/ghost
 ```
 
-> **v1.5.0-alpha note:** you can copy `ghost.exe` to `Downloads`, `Desktop` or a USB drive — the HTTP dashboard (`127.0.0.1:7474`) is served from assets compiled into the binary via `go:embed`, never from disk paths.
+> **v1.6.0-alpha note:** you can copy `ghost.exe` to `Downloads`, `Desktop` or a USB drive — the HTTP dashboard (`127.0.0.1:7474`) is served from assets compiled into the binary via `go:embed`, never from disk paths.
 
 ### <img src="https://upload.wikimedia.org/wikipedia/commons/4/48/Markdown-mark.svg" height="20" align="absmiddle" /> Platform Binaries
 *GhostOperator automatically asks to install **Moondream 1.8B** (~940MB, ultra-lightweight and efficient for modern CPUs/integrative GPUs) during initial setup!*
@@ -151,7 +152,7 @@ For generic OS navigation, browser usage, or dismissing popups, simply phrase it
 
 ## 🔌 MCP — Use GhostOperator inside Claude Code, Cursor & Windsurf
 
-v1.5.0-alpha ships a native **Model Context Protocol (MCP)** server speaking JSON-RPC 2.0 over stdio. One line, no daemon, no config file wrangling:
+v1.6.0-alpha ships a native **Model Context Protocol (MCP)** server speaking JSON-RPC 2.0 over stdio. One line, no daemon, no config file wrangling:
 
 ```bash
 claude mcp add ghostoperator ghost.exe --mcp
@@ -232,7 +233,7 @@ The embedded console at `127.0.0.1:7474` gained a flagship upgrade:
 
 ## 💤 Simulation / Fallback Mode
 
-On a fresh machine — no Ollama installed, `moondream` missing, or the service stopped — GhostOperator v1.5.0-alpha **never panics and never silently closes**:
+On a fresh machine — no Ollama installed, `moondream` missing, or the service stopped — GhostOperator v1.6.0-alpha **never panics and never silently closes**:
 
 1. A clear, friendly warning is printed to stdout (and streamed to the dashboard SSE logs).
 2. The web dashboard still boots on `http://127.0.0.1:7474` in **Simulation / Fallback Mode**.
@@ -240,6 +241,27 @@ On a fresh machine — no Ollama installed, `moondream` missing, or the service 
 4. Missions requested while offline run a hardware-only diagnostic (screen resolution + Grid Vision overlay, **no input actions are synthesized**).
 
 Configuration is equally defensive: the user config directory is created with `os.MkdirAll(..., 0700)` and `config.json` is written with `0600` permissions.
+
+---
+
+## 🎮 Arcade Mode — Zero-Friction UX (New in v1.6.0-alpha)
+
+Double-click `ghost.exe` (no arguments) and three things happen automatically: the dashboard boots on `127.0.0.1:7474`, your **default browser opens** to it (disable with `--no-browser` for headless/CI), and a friendly **"Ghost Ready!"** welcome splash greets first-time users with an optional 30-second guided tour. Everything below works with **zero terminal typing and zero JSON editing**, in English (default), Español, Français or 中文.
+
+### Magic Mission Cards
+
+- **☕ Stay Awake Mode (Keep-Alive Ghost):** one animated toggle; the cursor glides in an invisible organic CORDIC arc every 90 seconds so Slack/Teams/your PC never sleep, with a live session timer.
+- **🔌 Connect to Claude / Cursor (1-Click Auto-Installer):** `POST /api/mcp/install` detects `claude_desktop_config.json` / `~/.cursor/mcp.json`, backs the file up as `.ghost-backup-<timestamp>` and injects the `ghostoperator` MCP entry — no manual JSON editing. Existing entries are always preserved.
+- **🎯 Visual Click Playground (Point & Shoot):** click anywhere on the live screen preview to drop a glowing 🎯 reticle, then hit **Launch Ghost** and watch the cursor glide there.
+- **🧠 AI Brain Check:** a friendly, non-scary status card — Zero-AI Mode already works at 100% speed without any AI, with a 1-click Ollama setup guide for natural-language missions.
+
+### Magic Action Recorder (🔴 Record → ▶️ Play)
+
+Press **Record My Moves**, perform your clicks, press **ESC** (or Stop) — the sequence is saved as a mission card in `<user config dir>/ghostoperator/missions/` with `0600` permissions. Every mission card has a big **▶️ Play** button and a speed selector: **🐢 Chill** (stealth glides, 1.5× pauses), **🐇 Normal** (mirrors the recording), **⚡ Turbo** (fast glides, pauses compressed to 40%). Recording polls the cursor via `user32.dll` (`GetCursorPos`/`GetAsyncKeyState`, pure syscalls) on Windows and degrades to a graceful no-op on headless machines.
+
+### Arcade vs Pro
+
+The header pill toggles between **🎮 Arcade / Easy Mode** (default, mission cards) and **⚡ Pro / Dev Console** (the full mission terminal, quick action bar and grid viewer). The choice persists in `localStorage`, and English is the strict default language on fresh installs.
 
 ---
 

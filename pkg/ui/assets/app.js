@@ -73,7 +73,74 @@ const i18n = {
     mode_zeroai: "\u26a1 Zero-AI Pure Math Mode",
     mode_sim: "\ud83d\udfe1 Simulation / Fallback Mode",
     log_act_exec: "Executing Zero-AI action",
-    act_rejected: "Action rejected"
+    act_rejected: "Action rejected",
+    ux_arcade: "🎮 Arcade",
+    ux_pro: "⚡ Pro",
+    btn_help: "?",
+    welcome_title: "Ghost Ready!",
+    welcome_desc: "Your machine just got superpowers. Pick a mission card below, record your own moves, or let AI find the click for you. No terminal, no JSON, no guesswork.",
+    welcome_tour: "Take the 30-second tour",
+    welcome_explore: "Let me explore",
+    tour_skip: "Skip",
+    tour_next: "Next",
+    tour1_text: "🎮 You are in Arcade Mode — everything is one click away. Switch to ⚡ Pro anytime for the full dev console.",
+    tour2_text: "✨ Magic Mission Cards: keep your PC awake, connect Claude or Cursor with one click, point & shoot on your screen, and check your AI brain.",
+    tour3_text: "🔴 Magic Action Recorder: press Record, do your moves, press ESC — then replay your clicks anytime at 🐢 Chill, 🐇 Normal or ⚡ Turbo speed.",
+    tour4_text: "That's it! You never need a terminal. Ready when you are — pick a mission card to begin.",
+    arcade_hero_title: "Ghost Ready!",
+    arcade_hero_sub: "Pick a mission below or record your own moves.",
+    btn_switch_pro: "⚡ Switch to Pro / Dev Console",
+    btn_switch_arcade: "🎮 Back to Arcade Mode",
+    card_awake_title: "Stay Awake Mode",
+    card_awake_sub: "Keep-Alive Ghost",
+    card_awake_desc: "Gently glides your cursor in an invisible organic arc every 90 seconds, so Slack / Teams / your PC never fall asleep.",
+    card_awake_session: "session",
+    card_awake_next: "next wiggle",
+    ka_on: "ON",
+    ka_off: "OFF",
+    card_mcp_title: "Connect to Claude / Cursor",
+    card_mcp_sub: "1-Click Auto-Installer",
+    card_mcp_desc: "Detects your Claude Desktop or Cursor config, backs it up and adds GhostOperator automatically. No manual JSON editing.",
+    card_mcp_btn: "Connect Now",
+    card_mcp_working: "Installing...",
+    mcp_connected: "✅ Connected to Claude / Cursor! Restart the app to use your new eyes.",
+    mcp_created: "✅ Fresh MCP config created! Restart Cursor to use your new eyes.",
+    mcp_notfound: "👁️ No Claude Desktop or Cursor config found yet. Use: claude mcp add ghostoperator ghost.exe --mcp",
+    mcp_failed: "⚠️ Installation failed",
+    card_play_title: "Visual Click Playground",
+    card_play_sub: "Point & Shoot",
+    card_play_desc: "Click anywhere on your live screen preview to place the target, then watch the cursor glide there smoothly.",
+    card_play_pick: "Click on the preview to place your target",
+    card_play_launch: "Launch Ghost",
+    card_play_flying: "🎯 Ghost gliding to your target...",
+    card_play_done: "✅ Ghost arrived at your target!",
+    card_play_need: "Place a target on the preview first.",
+    card_brain_title: "AI Brain Check",
+    card_brain_sub: "Ollama Status",
+    brain_checking: "Checking your local AI brain...",
+    brain_online: "✅ AI Brain Online",
+    brain_online_desc: "Your local vision model is ready for natural-language missions. Zero-AI quick actions also keep working.",
+    brain_offline_title: "🧠 No AI Brain — all good!",
+    brain_offline_desc: "Zero-AI Mode already works at 100% speed: every card on this page works without any AI. Want natural-language missions too? Ollama installs in one minute, 100% locally.",
+    brain_setup_btn: "🧿 Setup Ollama (1-Click Guide)",
+    rec_title: "Magic Action Recorder",
+    rec_sub: "Record clicks, replay them as missions",
+    rec_start: "🔴 Record My Moves",
+    rec_stop: "⏹️ Stop Recording",
+    rec_recording: "🔴 Recording... {steps} clicks captured — press ESC or stop anytime",
+    rec_hint: "Click Record, do your moves, press ESC or Stop — then play it back anytime.",
+    rec_empty: "ℹ️ No clicks captured. On a real desktop, perform at least one click while recording.",
+    rec_saved: "✅ Mission saved: {name} ({steps} clicks)",
+    missions_empty: "No missions yet. Record your first one above!",
+    play_btn: "▶️ Play",
+    delete_btn: "🗑️",
+    speed_chill: "🐢 Chill",
+    speed_normal: "🐇 Normal",
+    speed_turbo: "⚡ Turbo",
+    playing: "▶️ Playing {name}...",
+    play_done: "✅ {name}: {ok}/{total} clicks in {ms}ms",
+    play_failed: "⚠️ Playback stopped: {msg}",
+    confirm_delete: "Delete this mission?"
   },
   es: {
     ai_checking: "Verificando IA...",
@@ -146,7 +213,74 @@ const i18n = {
     mode_zeroai: "\u26a1 Modo Zero-AI (Matematica Pura)",
     mode_sim: "\ud83d\udfe1 Modo Simulacion / Fallback",
     log_act_exec: "Ejecutando accion Zero-AI",
-    act_rejected: "Accion rechazada"
+    act_rejected: "Accion rechazada",
+    ux_arcade: "🎮 Arcade",
+    ux_pro: "⚡ Pro",
+    btn_help: "?",
+    welcome_title: "¡Ghost Listo!",
+    welcome_desc: "Tu máquina acaba de conseguir superpoderes. Elige una tarjeta de misión, graba tus propios movimientos o deja que la IA encuentre el clic por ti. Sin terminal, sin JSON, sin complicaciones.",
+    welcome_tour: "Haz el tour de 30 segundos",
+    welcome_explore: "Déjame explorar",
+    tour_skip: "Saltar",
+    tour_next: "Siguiente",
+    tour1_text: "🎮 Estás en Modo Arcade — todo está a un clic. Cambia a ⚡ Pro cuando quieras la consola completa de desarrollador.",
+    tour2_text: "✨ Tarjetas de Misión Mágicas: mantén tu PC despierto, conecta Claude o Cursor con un clic, apunta y dispara en tu pantalla y revisa tu cerebro IA.",
+    tour3_text: "🔴 Grabadora Mágica: pulsa Grabar, haz tus movimientos, pulsa ESC — y reprodúceles cuando quieras a velocidad 🐢 Tranquilo, 🐇 Normal o ⚡ Turbo.",
+    tour4_text: "¡Eso es todo! Nunca necesitas una terminal. Elige una tarjeta de misión para empezar.",
+    arcade_hero_title: "¡Ghost Listo!",
+    arcade_hero_sub: "Elige una misión abajo o graba tus propios movimientos.",
+    btn_switch_pro: "⚡ Cambiar a Modo Pro / Desarrollador",
+    btn_switch_arcade: "🎮 Volver al Modo Arcade",
+    card_awake_title: "Modo No Dormir",
+    card_awake_sub: "Ghost de Supervivencia",
+    card_awake_desc: "Mueve tu cursor suavemente en un arco invisible cada 90 segundos, para que Slack / Teams / tu PC nunca se duerman.",
+    card_awake_session: "sesión",
+    card_awake_next: "próximo movimiento",
+    ka_on: "ON",
+    ka_off: "OFF",
+    card_mcp_title: "Conectar Claude / Cursor",
+    card_mcp_sub: "Auto-Instalador de 1 Clic",
+    card_mcp_desc: "Detecta tu config de Claude Desktop o Cursor, la respalda y añade GhostOperator automáticamente. Sin editar JSON a mano.",
+    card_mcp_btn: "Conectar Ahora",
+    card_mcp_working: "Instalando...",
+    mcp_connected: "✅ ¡Conectado a Claude / Cursor! Reinicia la app para usar tus nuevos ojos.",
+    mcp_created: "✅ ¡Config MCP creado! Reinicia Cursor para usar tus nuevos ojos.",
+    mcp_notfound: "👁️ No se encontró config de Claude Desktop ni Cursor. Usa: claude mcp add ghostoperator ghost.exe --mcp",
+    mcp_failed: "⚠️ Falló la instalación",
+    card_play_title: "Playground de Clic Visual",
+    card_play_sub: "Apuntar y Disparar",
+    card_play_desc: "Haz clic en la vista previa de tu pantalla para colocar el objetivo y mira el cursor deslizarse suavemente.",
+    card_play_pick: "Haz clic en la vista previa para colocar tu objetivo",
+    card_play_launch: "Lanzar Ghost",
+    card_play_flying: "🎯 Ghost deslizándose a tu objetivo...",
+    card_play_done: "✅ ¡Ghost llegó a tu objetivo!",
+    card_play_need: "Primero coloca un objetivo en la vista previa.",
+    card_brain_title: "Chequeo del Cerebro IA",
+    card_brain_sub: "Estado de Ollama",
+    brain_checking: "Verificando tu cerebro IA local...",
+    brain_online: "✅ Cerebro IA En Línea",
+    brain_online_desc: "Tu modelo de visión local está listo para misiones en lenguaje natural. Las acciones rápidas Zero-AI también siguen funcionando.",
+    brain_offline_title: "🧠 Sin Cerebro IA — ¡todo bien!",
+    brain_offline_desc: "El Modo Zero-AI ya funciona al 100% de velocidad: todas las tarjetas funcionan sin IA. ¿Quieres misiones en lenguaje natural? Ollama se instala en un minuto, 100% local.",
+    brain_setup_btn: "🧿 Instalar Ollama (Guía de 1 Clic)",
+    rec_title: "Grabadora de Acciones Mágicas",
+    rec_sub: "Graba clics, reprodúzcelos como misiones",
+    rec_start: "🔴 Grabar Mis Movimientos",
+    rec_stop: "⏹️ Detener Grabación",
+    rec_recording: "🔴 Grabando... {steps} clics capturados — pulsa ESC o detén cuando quieras",
+    rec_hint: "Pulsa Grabar, haz tus movimientos, pulsa ESC o Detener — y reprodúcelos cuando quieras.",
+    rec_empty: "ℹ️ No se capturaron clics. En un escritorio real, haz al menos un clic durante la grabación.",
+    rec_saved: "✅ Misión guardada: {name} ({steps} clics)",
+    missions_empty: "Aún no hay misiones. ¡Graba la primera arriba!",
+    play_btn: "▶️ Jugar",
+    delete_btn: "🗑️",
+    speed_chill: "🐢 Tranquilo",
+    speed_normal: "🐇 Normal",
+    speed_turbo: "⚡ Turbo",
+    playing: "▶️ Reproduciendo {name}...",
+    play_done: "✅ {name}: {ok}/{total} clics en {ms}ms",
+    play_failed: "⚠️ Reproducción detenida: {msg}",
+    confirm_delete: "¿Eliminar esta misión?"
   },
   fr: {
     ai_checking: "Verification IA...",
@@ -219,7 +353,74 @@ const i18n = {
     mode_zeroai: "\u26a1 Mode Zero-AI (Maths Pures)",
     mode_sim: "\ud83d\udfe1 Mode Simulation / Repli",
     log_act_exec: "Execution de l'action Zero-AI",
-    act_rejected: "Action rejetee"
+    act_rejected: "Action rejetee",
+    ux_arcade: "🎮 Arcade",
+    ux_pro: "⚡ Pro",
+    btn_help: "?",
+    welcome_title: "Ghost Prêt !",
+    welcome_desc: "Votre machine vient d'obtenir des super-pouvoirs. Choisissez une carte de mission, enregistrez vos propres mouvements, ou laissez l'IA trouver le clic pour vous. Sans terminal, sans JSON, sans casse-tête.",
+    welcome_tour: "Faire le tour de 30 secondes",
+    welcome_explore: "Laissez-moi explorer",
+    tour_skip: "Passer",
+    tour_next: "Suivant",
+    tour1_text: "🎮 Vous êtes en Mode Arcade — tout est à un clic. Passez en ⚡ Pro à tout moment pour la console complète.",
+    tour2_text: "✨ Cartes de Mission Magiques : gardez votre PC éveillé, connectez Claude ou Cursor en un clic, pointez et tirez sur votre écran, et vérifiez votre cerveau IA.",
+    tour3_text: "🔴 Enregistreur Magique : appuyez sur Enregistrer, faites vos mouvements, appuyez sur ÉCHAP — puis rejouez-les à vitesse 🐢 Tranquille, 🐇 Normale ou ⚡ Turbo.",
+    tour4_text: "C'est tout ! Vous n'avez jamais besoin d'un terminal. Choisissez une carte de mission pour commencer.",
+    arcade_hero_title: "Ghost Prêt !",
+    arcade_hero_sub: "Choisissez une mission ci-dessous ou enregistrez vos propres mouvements.",
+    btn_switch_pro: "⚡ Passer au Mode Pro / Développeur",
+    btn_switch_arcade: "🎮 Retour au Mode Arcade",
+    card_awake_title: "Mode Anti-Sommeil",
+    card_awake_sub: "Ghost de Présence",
+    card_awake_desc: "Fait glisser votre curseur en un arc organique invisible toutes les 90 secondes, pour que Slack / Teams / votre PC ne s'endorment jamais.",
+    card_awake_session: "session",
+    card_awake_next: "prochain mouvement",
+    ka_on: "ON",
+    ka_off: "OFF",
+    card_mcp_title: "Connecter Claude / Cursor",
+    card_mcp_sub: "Auto-Installateur en 1 Clic",
+    card_mcp_desc: "Détecte votre config Claude Desktop ou Cursor, la sauvegarde et ajoute GhostOperator automatiquement. Sans éditer de JSON.",
+    card_mcp_btn: "Connecter Maintenant",
+    card_mcp_working: "Installation...",
+    mcp_connected: "✅ Connecté à Claude / Cursor ! Redémarrez l'application pour utiliser vos nouveaux yeux.",
+    mcp_created: "✅ Nouvelle config MCP créée ! Redémarrez Cursor pour utiliser vos nouveaux yeux.",
+    mcp_notfound: "👁️ Aucune config Claude Desktop ni Cursor trouvée. Utilisez : claude mcp add ghostoperator ghost.exe --mcp",
+    mcp_failed: "⚠️ Échec de l'installation",
+    card_play_title: "Aire de Jeu Visuelle",
+    card_play_sub: "Viser & Tirer",
+    card_play_desc: "Cliquez n'importe où sur l'aperçu de votre écran pour placer la cible, puis regardez le curseur glisser en douceur.",
+    card_play_pick: "Cliquez sur l'aperçu pour placer votre cible",
+    card_play_launch: "Lancer Ghost",
+    card_play_flying: "🎯 Ghost glisse vers votre cible...",
+    card_play_done: "✅ Ghost est arrivé à votre cible !",
+    card_play_need: "Placez d'abord une cible sur l'aperçu.",
+    card_brain_title: "Check du Cerveau IA",
+    card_brain_sub: "Statut Ollama",
+    brain_checking: "Vérification de votre cerveau IA local...",
+    brain_online: "✅ Cerveau IA En Ligne",
+    brain_online_desc: "Votre modèle de vision local est prêt pour les missions en langage naturel. Les actions rapides Zero-AI continuent aussi de fonctionner.",
+    brain_offline_title: "🧠 Pas de Cerveau IA — tout va bien !",
+    brain_offline_desc: "Le Mode Zero-AI fonctionne déjà à 100% : toutes les cartes de cette page marchent sans IA. Vous voulez aussi des missions en langage naturel ? Ollama s'installe en une minute, 100% local.",
+    brain_setup_btn: "🧿 Installer Ollama (Guide 1-Clic)",
+    rec_title: "Enregistreur d'Actions Magiques",
+    rec_sub: "Enregistrez des clics, rejouez-les en missions",
+    rec_start: "🔴 Enregistrer Mes Mouvements",
+    rec_stop: "⏹️ Arrêter l'Enregistrement",
+    rec_recording: "🔴 Enregistrement... {steps} clics capturés — ÉCHAP ou arrêter quand vous voulez",
+    rec_hint: "Cliquez sur Enregistrer, faites vos mouvements, ÉCHAP ou Arrêter — puis rejouez-les à tout moment.",
+    rec_empty: "ℹ️ Aucun clic capturé. Sur un vrai bureau, effectuez au moins un clic pendant l'enregistrement.",
+    rec_saved: "✅ Mission enregistrée : {name} ({steps} clics)",
+    missions_empty: "Pas encore de missions. Enregistrez la première ci-dessus !",
+    play_btn: "▶️ Jouer",
+    delete_btn: "🗑️",
+    speed_chill: "🐢 Tranquille",
+    speed_normal: "🐇 Normale",
+    speed_turbo: "⚡ Turbo",
+    playing: "▶️ Lecture de {name}...",
+    play_done: "✅ {name} : {ok}/{total} clics en {ms}ms",
+    play_failed: "⚠️ Lecture arrêtée : {msg}",
+    confirm_delete: "Supprimer cette mission ?"
   },
   zh: {
     ai_checking: "正在检查 AI...",
@@ -292,7 +493,74 @@ const i18n = {
     mode_zeroai: "⚡ Zero-AI 纯数学模式",
     mode_sim: "🟡 模拟 / 降级模式",
     log_act_exec: "正在执行 Zero-AI 动作",
-    act_rejected: "动作被拒绝"
+    act_rejected: "动作被拒绝",
+    ux_arcade: "🎮 街机",
+    ux_pro: "⚡ 专业",
+    btn_help: "?",
+    welcome_title: "小鬼就绪！",
+    welcome_desc: "你的电脑刚刚获得超能力。选择下方任务卡、录制你自己的操作，或让 AI 替你找到点击位置。无需终端、无需 JSON、零猜测。",
+    welcome_tour: "来一场 30 秒导览",
+    welcome_explore: "我自己逛逛",
+    tour_skip: "跳过",
+    tour_next: "下一个",
+    tour1_text: "🎮 你正处于街机模式 — 一切触手可及。随时可切换到 ⚡ 专业模式使用完整开发者控制台。",
+    tour2_text: "✨ 魔法任务卡：让电脑保持清醒、一键连接 Claude 或 Cursor、屏幕指哪打哪、检查 AI 大脑状态。",
+    tour3_text: "🔴 魔法动作录制器：点录制、做你的操作、按 ESC — 之后随时以 🐢 悠闲、🐇 正常或 ⚡ 极速回放你的点击。",
+    tour4_text: "就是这样！你永远不需要终端。选一张任务卡开始吧。",
+    arcade_hero_title: "小鬼就绪！",
+    arcade_hero_sub: "在下方选择任务，或录制你自己的操作。",
+    btn_switch_pro: "⚡ 切换到专业 / 开发者控制台",
+    btn_switch_arcade: "🎮 返回街机模式",
+    card_awake_title: "保持清醒模式",
+    card_awake_sub: "在线小鬼",
+    card_awake_desc: "每 90 秒让光标沿隐形有机弧线轻轻滑动，Slack / Teams / 电脑永远不会休眠。",
+    card_awake_session: "会话",
+    card_awake_next: "下次晃动",
+    ka_on: "开",
+    ka_off: "关",
+    card_mcp_title: "连接 Claude / Cursor",
+    card_mcp_sub: "一键自动安装",
+    card_mcp_desc: "自动检测你的 Claude Desktop 或 Cursor 配置，先备份再注入 GhostOperator。完全无需手动编辑 JSON。",
+    card_mcp_btn: "立即连接",
+    card_mcp_working: "安装中...",
+    mcp_connected: "✅ 已连接到 Claude / Cursor！重启应用即可使用你的新眼睛。",
+    mcp_created: "✅ 已创建全新 MCP 配置！重启 Cursor 即可使用你的新眼睛。",
+    mcp_notfound: "👁️ 尚未找到 Claude Desktop 或 Cursor 配置。请使用：claude mcp add ghostoperator ghost.exe --mcp",
+    mcp_failed: "⚠️ 安装失败",
+    card_play_title: "可视化点击游乐场",
+    card_play_sub: "指哪打哪",
+    card_play_desc: "在实时屏幕预览上点击任意位置放置目标，然后欣赏光标平滑滑过去。",
+    card_play_pick: "点击预览画面放置你的目标",
+    card_play_launch: "发射小鬼",
+    card_play_flying: "🎯 小鬼正在滑向你的目标...",
+    card_play_done: "✅ 小鬼已到达目标！",
+    card_play_need: "请先在预览上放置目标。",
+    card_brain_title: "AI 大脑检查",
+    card_brain_sub: "Ollama 状态",
+    brain_checking: "正在检查你的本地 AI 大脑...",
+    brain_online: "✅ AI 大脑在线",
+    brain_online_desc: "本地视觉模型已就绪，可执行自然语言任务。Zero-AI 快速动作同样不受影响。",
+    brain_offline_title: "🧠 暂无 AI 大脑 — 完全没问题！",
+    brain_offline_desc: "Zero-AI 模式已以 100% 速度工作：本页所有卡片无需任何 AI。也想要自然语言任务？Ollama 一分钟装好，100% 本地运行。",
+    brain_setup_btn: "🧿 安装 Ollama（一键引导）",
+    rec_title: "魔法动作录制器",
+    rec_sub: "录制点击，回放任务",
+    rec_start: "🔴 录制我的操作",
+    rec_stop: "⏹️ 停止录制",
+    rec_recording: "🔴 录制中... 已捕获 {steps} 次点击 — 随时按 ESC 或停止",
+    rec_hint: "点击录制、做你的操作、按 ESC 或停止 — 之后随时回放。",
+    rec_empty: "ℹ️ 未捕获任何点击。在真实桌面上，录制期间请至少点击一次。",
+    rec_saved: "✅ 任务已保存：{name}（{steps} 次点击）",
+    missions_empty: "还没有任务。在上面录制第一个吧！",
+    play_btn: "▶️ 播放",
+    delete_btn: "🗑️",
+    speed_chill: "🐢 悠闲",
+    speed_normal: "🐇 正常",
+    speed_turbo: "⚡ 极速",
+    playing: "▶️ 正在播放 {name}...",
+    play_done: "✅ {name}：{ms}ms 内完成 {ok}/{total} 次点击",
+    play_failed: "⚠️ 播放中止：{msg}",
+    confirm_delete: "删除这个任务？"
   }
 };
 
@@ -664,6 +932,8 @@ function updateHealth(d) {
 
   // Drive the header mode indicator pill from the health payload.
   updateModePill(d);
+  // Drive the Arcade "AI Brain Check" card.
+  renderBrainCard(d);
 }
 
 setInterval(() => {
@@ -759,3 +1029,430 @@ function applyUpdate() {
 // Check for updates on load, then every 5 minutes
 setTimeout(checkForUpdates, 2000);
 setInterval(checkForUpdates, 5 * 60 * 1000);
+
+/* ══════════════════════════════════════
+   v1.6.0 ARCADE MODE — game-like UX
+   ══════════════════════════════════════ */
+
+/* ── Arcade / Pro mode switch (default: Arcade) ── */
+let uxMode = localStorage.getItem('ghost_mode') || 'arcade';
+
+function applyUxMode() {
+  const arcade = document.getElementById('arcade-view');
+  const pro = document.getElementById('pro-view');
+  const icon = document.getElementById('ux-mode-icon');
+  const label = document.getElementById('ux-mode-text');
+  if (!arcade || !pro) return;
+  const isArcade = uxMode !== 'pro';
+  arcade.style.display = isArcade ? 'flex' : 'none';
+  pro.style.display = isArcade ? 'none' : 'flex';
+  if (icon) icon.textContent = isArcade ? '\ud83c\udfae' : '\u26a1';
+  if (label) label.textContent = isArcade ? t('ux_arcade') : t('ux_pro');
+  if (isArcade) {
+    loadMissions();
+    if (!document.getElementById('play-img').src) loadPlaygroundPreview();
+  }
+}
+
+function toggleUxMode() {
+  uxMode = (uxMode === 'pro') ? 'arcade' : 'pro';
+  localStorage.setItem('ghost_mode', uxMode);
+  applyUxMode();
+}
+
+/* ── Welcome splash + guided tour ── */
+function closeSplash() {
+  document.getElementById('welcome-splash').classList.remove('open');
+  localStorage.setItem('ghost_welcome_done', '1');
+}
+
+let tourSteps = [];
+let tourIdx = 0;
+
+function tourTargets() {
+  return [
+    {sel: '#ux-mode-toggle', key: 'tour1_text'},
+    {sel: '#tour-cards-anchor', key: 'tour2_text'},
+    {sel: '#recorder-section', key: 'tour3_text'},
+    {sel: '.arcade-footer', key: 'tour4_text'}
+  ];
+}
+
+function showTourStep() {
+  const overlay = document.getElementById('tour-overlay');
+  const bubble = document.getElementById('tour-bubble');
+  const textEl = document.getElementById('tour-text');
+  const step = tourSteps[tourIdx];
+  if (!step) { endTour(); return; }
+  textEl.textContent = t(step.key);
+  overlay.classList.add('open');
+  const el = document.querySelector(step.sel);
+  if (el) {
+    const r = el.getBoundingClientRect();
+    let top = r.bottom + 12;
+    let left = Math.max(12, Math.min(window.innerWidth - 340, r.left));
+    if (top + 170 > window.innerHeight) top = Math.max(12, r.top - 180);
+    bubble.style.top = top + 'px';
+    bubble.style.left = left + 'px';
+  } else {
+    bubble.style.top = '80px';
+    bubble.style.left = '50%';
+    bubble.style.transform = 'translateX(-50%)';
+  }
+}
+
+function nextTourStep() {
+  tourIdx++;
+  if (tourIdx >= tourSteps.length) { endTour(); return; }
+  showTourStep();
+}
+
+function endTour() {
+  document.getElementById('tour-overlay').classList.remove('open');
+  localStorage.setItem('ghost_tour_done_v16', '1');
+}
+
+function startTour(fromHelp) {
+  tourSteps = tourTargets();
+  tourIdx = 0;
+  closeSplash();
+  showTourStep();
+}
+
+function maybeShowWelcome() {
+  if (localStorage.getItem('ghost_welcome_done')) return;
+  document.getElementById('welcome-splash').classList.add('open');
+}
+
+/* ── ☕ Stay Awake (Keep-Alive Ghost) ── */
+let kaTimer = null;
+
+function renderKeepAlive(d) {
+  const btn = document.getElementById('ka-toggle');
+  const label = document.getElementById('ka-toggle-text');
+  const timer = document.getElementById('ka-timer');
+  if (!btn) return;
+  btn.classList.toggle('on', !!d.enabled);
+  label.textContent = d.enabled ? t('ka_on') : t('ka_off');
+  timer.style.display = d.enabled ? 'block' : 'none';
+  if (d.enabled) {
+    const s = Math.floor((d.elapsed_s || 0));
+    document.getElementById('ka-elapsed').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const interval = d.interval_s || 90;
+    document.getElementById('ka-next').textContent = (interval - (s % interval)) + 's';
+    if (!kaTimer) kaTimer = setInterval(pollKeepAlive, 2000);
+  } else if (kaTimer) {
+    clearInterval(kaTimer);
+    kaTimer = null;
+  }
+}
+
+function pollKeepAlive() {
+  fetch('/api/keepalive/status').then(r => r.json()).then(renderKeepAlive).catch(() => {});
+}
+
+function toggleKeepAlive() {
+  const d = document.getElementById('ka-toggle').classList.contains('on');
+  fetch('/api/keepalive', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: JSON.stringify({enabled: !d})
+  }).then(r => r.json()).then(renderKeepAlive).catch(() => {});
+}
+
+/* ── 🔌 1-Click MCP Auto-Installer ── */
+function installMCP(btn) {
+  const result = document.getElementById('mcp-result');
+  btn.disabled = true;
+  result.classList.remove('magic-error');
+  result.textContent = t('card_mcp_working');
+  fetch('/api/mcp/install', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: '{}'
+  }).then(r => r.text().then(txt => {
+    let d;
+    try { d = JSON.parse(txt); } catch (e) { d = {status: 'error', hint: txt}; }
+    return d;
+  })).then(d => {
+    btn.disabled = false;
+    const okApps = (d.targets || []).filter(tg => tg.action === 'updated' || tg.action === 'created');
+    if (d.status === 'installed') {
+      result.textContent = (okApps.some(tg => tg.action === 'created') ? t('mcp_created') : t('mcp_connected')) + (d.hint ? ' ' + d.hint : '');
+      flashZeroAiMode();
+    } else if (d.status === 'not_found') {
+      result.classList.add('magic-error');
+      result.textContent = t('mcp_notfound');
+    } else {
+      result.classList.add('magic-error');
+      result.textContent = t('mcp_failed') + (d.hint ? ': ' + d.hint : '');
+    }
+  }).catch(e => {
+    btn.disabled = false;
+    result.classList.add('magic-error');
+    result.textContent = t('mcp_failed') + ': ' + e.message;
+  });
+}
+
+/* ── 🎯 Visual Click Playground ── */
+let playTarget = null; // {xPct, yPct, width, height}
+
+function loadPlaygroundPreview() {
+  const img = document.getElementById('play-img');
+  const hint = document.getElementById('play-hint');
+  fetch('/api/grid-preview').then(r => r.json()).then(d => {
+    if (d.error) { hint.textContent = d.error; return; }
+    img.src = d.image;
+    hint.textContent = t('card_play_pick');
+    playTarget = null;
+    document.getElementById('play-reticle').style.display = 'none';
+    document.getElementById('play-launch').disabled = true;
+  }).catch(e => { hint.textContent = 'ERR: ' + e.message; });
+}
+
+function initPlayground() {
+  const img = document.getElementById('play-img');
+  const reticle = document.getElementById('play-reticle');
+  if (!img) return;
+  img.addEventListener('click', function(e) {
+    const rect = img.getBoundingClientRect();
+    const xPct = (e.clientX - rect.left) / rect.width;
+    const yPct = (e.clientY - rect.top) / rect.height;
+    if (!img.naturalWidth) return;
+    playTarget = {xPct: xPct, yPct: yPct, width: img.naturalWidth, height: img.naturalHeight};
+    reticle.style.left = (xPct * 100) + '%';
+    reticle.style.top = (yPct * 100) + '%';
+    reticle.style.display = 'block';
+    document.getElementById('play-hint').style.display = 'none';
+    document.getElementById('play-launch').disabled = false;
+  });
+}
+
+function launchPlayground() {
+  if (!playTarget) { return; }
+  const btn = document.getElementById('play-launch');
+  const result = document.getElementById('play-hint');
+  const x = Math.round(playTarget.xPct * playTarget.width);
+  const y = Math.round(playTarget.yPct * playTarget.height);
+  btn.disabled = true;
+  result.style.display = 'block';
+  result.textContent = t('card_play_flying');
+  fetch('/api/act', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: JSON.stringify({x: x, y: y, action: 'click', profile: 'normal'})
+  }).then(r => r.text().then(txt => {
+    let d;
+    try { d = JSON.parse(txt); } catch (e) { d = {status: 'error', message: txt}; }
+    return d;
+  })).then(d => {
+    btn.disabled = false;
+    if (d.status === 'success') {
+      flashZeroAiMode();
+      result.textContent = t('card_play_done') + ' (' + d.x + ',' + d.y + ' \u00b7 ' + d.steps + ' CORDIC \u00b7 ' + d.duration_ms + 'ms)';
+      setTimeout(() => { result.textContent = t('card_play_pick'); }, 4000);
+    } else {
+      result.textContent = '\u26a0 ' + (d.message || 'error');
+    }
+  }).catch(e => {
+    btn.disabled = false;
+    result.textContent = 'ERR: ' + e.message;
+  });
+}
+
+/* ── 🧠 AI Brain Check card ── */
+function renderBrainCard(d) {
+  const body = document.getElementById('brain-body');
+  if (!body) return;
+  const ok = d && d.status === 'ok';
+  if (ok) {
+    body.innerHTML = '<div class="magic-title">' + escapeHtml(t('brain_online')) + '</div>' +
+      '<p class="magic-desc">' + escapeHtml(t('brain_online_desc')) + '</p>';
+  } else {
+    body.innerHTML = '<div class="magic-title">' + escapeHtml(t('brain_offline_title')) + '</div>' +
+      '<p class="magic-desc">' + escapeHtml(t('brain_offline_desc')) + '</p>' +
+      '<div class="magic-actions"><button class="magic-btn magic-btn-cyan" onclick="openSetupModal(); copyText(\'ollama pull moondream\')">' + escapeHtml(t('brain_setup_btn')) + '</button></div>';
+  }
+}
+
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = String(s);
+  return div.innerHTML;
+}
+
+/* ── 🔴 Magic Action Recorder ── */
+let recPoll = null;
+
+function setRecBtn(recording) {
+  const btn = document.getElementById('rec-btn');
+  const label = document.getElementById('rec-btn-text');
+  const dot = document.getElementById('rec-dot');
+  btn.classList.toggle('recording', recording);
+  label.textContent = recording ? t('rec_stop') : t('rec_start');
+  dot.style.background = recording ? '#ef4444' : 'var(--text-dim)';
+}
+
+function renderRecStatus(d) {
+  const el = document.getElementById('rec-status');
+  if (d.recording) {
+    el.classList.add('recording');
+    el.textContent = t('rec_recording').replace('{steps}', d.steps);
+    setRecBtn(true);
+    if (!recPoll) recPoll = setInterval(pollRecStatus, 700);
+  } else {
+    el.classList.remove('recording');
+    setRecBtn(false);
+    if (recPoll) { clearInterval(recPoll); recPoll = null; }
+    if (!el.textContent) el.textContent = t('rec_hint');
+  }
+}
+
+function pollRecStatus() {
+  fetch('/api/record/status').then(r => r.json()).then(renderRecStatus).catch(() => {});
+}
+
+function toggleRecording() {
+  const recording = document.getElementById('rec-btn').classList.contains('recording');
+  if (recording) { stopRecording(); return; }
+  fetch('/api/record/start', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: '{}'
+  }).then(r => r.json()).then(d => {
+    if (d.status === 'recording') {
+      setRecBtn(true);
+      pollRecStatus();
+    } else {
+      document.getElementById('rec-status').textContent = d.message || 'error';
+    }
+  }).catch(e => { document.getElementById('rec-status').textContent = 'ERR: ' + e.message; });
+}
+
+function stopRecording() {
+  fetch('/api/record/stop', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: '{}'
+  }).then(r => r.json()).then(d => {
+    renderRecStatus({recording: false});
+    const el = document.getElementById('rec-status');
+    if (d.status === 'saved') {
+      el.textContent = t('rec_saved').replace('{name}', d.mission).replace('{steps}', d.steps);
+      loadMissions();
+    } else if (d.status === 'empty') {
+      el.textContent = t('rec_empty');
+    } else {
+      el.textContent = d.message || 'error';
+    }
+  }).catch(e => { document.getElementById('rec-status').textContent = 'ERR: ' + e.message; });
+}
+
+function loadMissions() {
+  const grid = document.getElementById('missions-grid');
+  if (!grid) return;
+  fetch('/api/record/list').then(r => r.json()).then(d => {
+    grid.innerHTML = '';
+    const missions = d.missions || [];
+    if (!missions.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rec-status';
+      empty.textContent = t('missions_empty');
+      grid.appendChild(empty);
+      return;
+    }
+    missions.forEach(m => {
+      const card = document.createElement('div');
+      card.className = 'mission-card';
+
+      const name = document.createElement('div');
+      name.className = 'mission-name';
+      name.textContent = '\ud83c\udfc1 ' + m.name;
+      card.appendChild(name);
+
+      const meta = document.createElement('div');
+      meta.className = 'mission-meta';
+      meta.textContent = m.steps + ' clicks \u00b7 ' + (m.duration_ms / 1000).toFixed(1) + 's \u00b7 ' + new Date(m.created_at).toLocaleString();
+      card.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'mission-actions';
+
+      const play = document.createElement('button');
+      play.className = 'play-mini';
+      play.textContent = t('play_btn');
+      play.onclick = () => playMission(m.name, play);
+      actions.appendChild(play);
+
+      const speed = document.createElement('select');
+      speed.className = 'mission-speed';
+      [['chill', 'speed_chill'], ['normal', 'speed_normal'], ['turbo', 'speed_turbo']].forEach(([v, key]) => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = t(key);
+        if (v === 'normal') opt.selected = true;
+        speed.appendChild(opt);
+      });
+      actions.appendChild(speed);
+
+      const del = document.createElement('button');
+      del.className = 'mission-del';
+      del.textContent = t('delete_btn');
+      del.title = t('confirm_delete');
+      del.onclick = () => deleteMission(m.name);
+      actions.appendChild(del);
+
+      card.appendChild(actions);
+      grid.appendChild(card);
+    });
+  }).catch(() => {});
+}
+
+function playMission(name, btn) {
+  const speed = btn.parentElement.querySelector('.mission-speed').value;
+  const status = document.getElementById('rec-status');
+  btn.disabled = true;
+  status.classList.remove('recording');
+  status.textContent = t('playing').replace('{name}', name);
+  fetch('/api/record/play', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: JSON.stringify({name: name, speed: speed})
+  }).then(r => r.json()).then(d => {
+    btn.disabled = false;
+    if (d.status === 'success' || d.status === 'partial') {
+      const s = d.summary || {};
+      status.textContent = t('play_done').replace('{name}', name).replace('{ok}', s.ok || 0).replace('{total}', s.total || 0).replace('{ms}', s.duration_ms || 0);
+    } else {
+      status.textContent = t('play_failed').replace('{msg}', d.message || 'error');
+    }
+  }).catch(e => {
+    btn.disabled = false;
+    status.textContent = 'ERR: ' + e.message;
+  });
+}
+
+function deleteMission(name) {
+  if (!confirm(t('confirm_delete'))) return;
+  fetch('/api/record/delete', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+    body: JSON.stringify({name: name})
+  }).then(r => r.json()).then(d => { loadMissions(); }).catch(() => {});
+}
+
+/* ── Arcade boot ── */
+(function initArcade() {
+  applyUxMode();
+  initPlayground();
+  pollKeepAlive();
+  pollRecStatus();
+  loadMissions();
+  // ESC stops a running recording session (mirrors the backend watcher).
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && document.getElementById('rec-btn').classList.contains('recording')) {
+      stopRecording();
+    }
+  });
+  maybeShowWelcome();
+})();

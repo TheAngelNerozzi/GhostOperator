@@ -47,6 +47,11 @@
     <div class="logo">Ghost Operator<span class="ver">v{{VERSION}}</span></div>
   </div>
   <div class="header-right">
+    <button class="ux-toggle" id="ux-mode-toggle" onclick="toggleUxMode()" title="Easy mode for everyone / full dev console">
+      <span id="ux-mode-icon">🎮</span>
+      <span id="ux-mode-text" data-i18n="ux_arcade">Arcade</span>
+    </button>
+    <button class="tool-btn help-btn" onclick="startTour(true)" title="Replay the guided tour" data-i18n="btn_help">?</button>
     <select class="lang-select" id="lang" onchange="setLang(this.value)">
       <option value="es">Espanol</option>
       <option value="en" selected>English</option>
@@ -140,6 +145,105 @@
   </aside>
 
   <div class="console">
+    <!-- ═══════════ ARCADE / EASY MODE (default) ═══════════ -->
+    <div id="arcade-view">
+      <div class="arcade-hero">
+        <div class="hero-ghost">👻</div>
+        <h1 data-i18n="arcade_hero_title">Ghost Ready!</h1>
+        <p data-i18n="arcade_hero_sub">Pick a mission below or record your own moves.</p>
+      </div>
+
+      <div class="magic-grid" id="tour-cards-anchor">
+        <!-- ☕ Stay Awake Mode -->
+        <div class="magic-card" id="card-awake">
+          <div class="magic-head">
+            <span class="magic-icon">☕</span>
+            <div>
+              <div class="magic-title" data-i18n="card_awake_title">Stay Awake Mode</div>
+              <div class="magic-sub" data-i18n="card_awake_sub">Keep-Alive Ghost</div>
+            </div>
+          </div>
+          <p class="magic-desc" data-i18n="card_awake_desc">Gently glides your cursor in an invisible organic arc every 90 seconds, so Slack / Teams / your PC never fall asleep.</p>
+          <div class="magic-actions">
+            <button class="ka-toggle" id="ka-toggle" onclick="toggleKeepAlive()" aria-label="Stay Awake toggle"><span class="ka-knob"></span><span id="ka-toggle-text" data-i18n="ka_off">OFF</span></button>
+            <div class="ka-timer" id="ka-timer" style="display:none">
+              <b id="ka-elapsed">0:00</b>&nbsp;<span data-i18n="card_awake_session">session</span>&nbsp;·&nbsp;<span data-i18n="card_awake_next">next wiggle</span>&nbsp;<b id="ka-next">90s</b>
+            </div>
+          </div>
+        </div>
+
+        <!-- 🔌 Connect to Claude / Cursor -->
+        <div class="magic-card" id="card-mcp">
+          <div class="magic-head">
+            <span class="magic-icon">🔌</span>
+            <div>
+              <div class="magic-title" data-i18n="card_mcp_title">Connect to Claude / Cursor</div>
+              <div class="magic-sub" data-i18n="card_mcp_sub">1-Click Auto-Installer</div>
+            </div>
+          </div>
+          <p class="magic-desc" data-i18n="card_mcp_desc">Detects your Claude Desktop or Cursor config, backs it up and adds GhostOperator automatically. No manual JSON editing.</p>
+          <div class="magic-actions">
+            <button class="magic-btn magic-btn-cyan" id="mcp-install-btn" onclick="installMCP(this)" data-i18n="card_mcp_btn">Connect Now</button>
+          </div>
+          <div class="magic-result" id="mcp-result"></div>
+        </div>
+
+        <!-- 🎯 Visual Click Playground -->
+        <div class="magic-card magic-card-wide" id="card-play">
+          <div class="magic-head">
+            <span class="magic-icon">🎯</span>
+            <div>
+              <div class="magic-title" data-i18n="card_play_title">Visual Click Playground</div>
+              <div class="magic-sub" data-i18n="card_play_sub">Point &amp; Shoot</div>
+            </div>
+          </div>
+          <p class="magic-desc" data-i18n="card_play_desc">Click anywhere on your live screen preview to place the target, then watch the cursor glide there smoothly.</p>
+          <div class="play-wrap" id="play-wrap">
+            <img id="play-img" alt="Live screen preview" draggable="false">
+            <div class="play-reticle" id="play-reticle" style="display:none">&#127919;</div>
+            <div class="play-hint" id="play-hint" data-i18n="card_play_pick">Click on the preview to place your target</div>
+          </div>
+          <div class="magic-actions">
+            <button class="act-btn" id="play-launch" onclick="launchPlayground()" disabled data-i18n="card_play_launch">Launch Ghost</button>
+            <button class="tool-btn tool-cyan" onclick="loadPlaygroundPreview()" data-i18n="btn_refresh">Refresh Screen</button>
+          </div>
+        </div>
+
+        <!-- 🧠 AI Brain Check -->
+        <div class="magic-card" id="card-brain">
+          <div class="magic-head">
+            <span class="magic-icon">🧠</span>
+            <div>
+              <div class="magic-title" data-i18n="card_brain_title">AI Brain Check</div>
+              <div class="magic-sub" data-i18n="card_brain_sub">Ollama Status</div>
+            </div>
+          </div>
+          <div id="brain-body">
+            <div class="magic-desc" data-i18n="brain_checking">Checking your local AI brain...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🔴 Magic Action Recorder -->
+      <div class="recorder-section" id="recorder-section">
+        <div class="recorder-head">
+          <div>
+            <div class="magic-title" data-i18n="rec_title">Magic Action Recorder</div>
+            <div class="magic-sub" data-i18n="rec_sub">Record clicks, replay them as missions</div>
+          </div>
+          <button class="rec-btn" id="rec-btn" onclick="toggleRecording()"><span class="rec-dot" id="rec-dot"></span><span id="rec-btn-text" data-i18n="rec_start">Record My Moves</span></button>
+        </div>
+        <div class="rec-status" id="rec-status" data-i18n="rec_hint">Click Record, do your moves, press ESC or Stop — then play it back anytime.</div>
+        <div class="missions-grid" id="missions-grid"></div>
+      </div>
+
+      <div class="arcade-footer">
+        <button class="tool-btn" onclick="toggleUxMode()" data-i18n="btn_switch_pro">⚡ Switch to Pro / Dev Console</button>
+      </div>
+    </div>
+
+    <!-- ═══════════ PRO / DEV CONSOLE ═══════════ -->
+    <div id="pro-view" style="display:none">
     <!-- Mission Terminal Toolbar -->
     <div class="terminal-toolbar">
       <div class="terminal-title" data-i18n="sec_terminal">Mission Terminal</div>
@@ -204,8 +308,33 @@
       <input type="text" id="intent" data-i18n-placeholder="input_placeholder" placeholder="Enter a command..." autofocus>
       <button class="exec-btn" onclick="ejecutar()" data-i18n="btn_exec">Run</button>
     </div>
+    </div><!-- /pro-view -->
   </div>
 </main>
+
+<!-- Welcome Splash (first double-click experience) -->
+<div id="welcome-splash">
+  <div class="splash-card">
+    <div class="splash-ghost">👻</div>
+    <div class="splash-title" data-i18n="welcome_title">Ghost Ready!</div>
+    <div class="splash-desc" data-i18n="welcome_desc">Your machine just got superpowers. Pick a mission card, record your own moves, or let AI find the click for you.</div>
+    <div class="splash-actions">
+      <button class="magic-btn magic-btn-cyan" onclick="startTour()" data-i18n="welcome_tour">Take the 30-second tour</button>
+      <button class="setup-close" onclick="closeSplash()" data-i18n="welcome_explore">Let me explore</button>
+    </div>
+  </div>
+</div>
+
+<!-- Guided Tour overlay -->
+<div id="tour-overlay">
+  <div class="tour-bubble" id="tour-bubble">
+    <div class="tour-text" id="tour-text"></div>
+    <div class="tour-actions">
+      <button class="tool-btn" onclick="endTour()" data-i18n="tour_skip">Skip</button>
+      <button class="magic-btn magic-btn-cyan" onclick="nextTourStep()" data-i18n="tour_next">Next</button>
+    </div>
+  </div>
+</div>
 
 <script src="/assets/app.js"></script>
 </body>
