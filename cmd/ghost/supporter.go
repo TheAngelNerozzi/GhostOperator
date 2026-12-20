@@ -1,18 +1,21 @@
 package main
 
-// Offline Supporter Pack: machine-locked license keys, persistent state and
-// the skin registry. Pure stdlib — no network, no DLLs. A key is
-// GHOST-<MC>-<SIG> where MC is the PC's 4-hex machine code (SHA256 over the
-// Windows MachineGuid) and SIG equals the first 4 uppercase hex characters
-// of SHA256("GHOSTOPERATOR_V2_LOCK:" + MC); verification works fully offline
-// and a shared key unlocks nothing but the one machine it was generated for.
+// Offline Supporter Pack: machine-locked, asymmetrically-signed license keys,
+// persistent state and the skin registry. Pure stdlib — no network, no DLLs.
+// A key is GHOST-<MC>-<SIG> where MC is the PC's 4-hex machine code (SHA256
+// over the Windows MachineGuid) and SIG is the issuer's Ed25519 signature
+// (128 uppercase hex chars) over "GHOST_V2:"+MC. Only the PUBLIC half of the
+// issuer key ships in this repo; the private half lives solely in the
+// api/verify-tx serverless function's environment, so nobody reading this
+// public source can forge a key — and verification works fully offline.
 //
 // Deliberately dependency-light: no encoding/json, strings, hex or filepath —
 // the helpers below are a few bytes of hand-rolled ASCII work so the exe
-// stays ~2MB (bytes and strconv are already linked by image/png).
+// stays ~2MB (bytes, strconv and crypto/ed25519 are already linked).
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"image"
 	"os"
@@ -20,13 +23,26 @@ import (
 )
 
 const (
-	keyLockSalt = "GHOSTOPERATOR_V2_LOCK:"
-	hexDigits   = "0123456789ABCDEF"
+	signPrefix = "GHOST_V2:"
+	hexDigits  = "0123456789ABCDEF"
+	keyLen     = 139 // "GHOST-" + 4 hex MC + "-" + 128 hex signature
 )
 
-// demoMode comes from --supporter-demo: the creator can preview every skin
-// and trick for promo recordings; nothing is persisted in demo mode.
-var demoMode bool
+// edPubHex is the license issuer's Ed25519 PUBLIC key (32 bytes). The private
+// half exists only as GHOST_ED25519_PRIVATE_KEY in the api/verify-tx Vercel
+// environment — keys cannot be forged from this public source code.
+const edPubHex = "D9D73DFC21D85F8D0DEAF9BAADD87EA7DE48AE9CEDC0911BF6B7B2BEA48C3E1A"
+
+// edPub is parsed once at init; a malformed constant fails fast on startup.
+var edPub = mustPub(edPubHex)
+
+func mustPub(h string) ed25519.PublicKey {
+	b := hexBytes(h)
+	if len(b) != ed25519.PublicKeySize {
+		panic("bad embedded license public key")
+	}
+	return ed25519.PublicKey(b)
+}
 
 type licenseState struct {
 	Unlocked bool
@@ -59,7 +75,7 @@ func currentSkin() skinDef {
 	return skins[0] // unknown skin in state.json: fall back to classic
 }
 
-func packUnlocked() bool { return license.Unlocked || demoMode }
+func packUnlocked() bool { return license.Unlocked }
 
 // getMachineCode returns the 4-hex machine fingerprint (e.g. 8F3A): the first
 // four uppercase hex chars of SHA256 over the Windows MachineGuid (hostname
@@ -70,25 +86,55 @@ func getMachineCode() string {
 }
 
 // validateKey checks GHOST-<MC>-<SIG> (any case): MC must equal this PC's
-// machine code and SIG must equal the first 4 uppercase hex chars of
-// SHA256(keyLockSalt + MC). The canonical key is exactly 15 ASCII bytes.
+// machine code and SIG must be a valid Ed25519 signature (128 hex chars)
+// over "GHOST_V2:"+MC from the embedded issuer public key. Keys are issued
+// only by api/verify-tx after a verified $7 Solana payment — a truncated
+// signature could never be verified offline, so the full 64-byte signature
+// rides inside the key and makes forgery impossible without the private key.
 func validateKey(key string) bool {
 	k := asciiUpper(asciiTrim(key))
-	if len(k) != 15 || !asciiHasPrefix(k, "GHOST") || k[5] != '-' || k[10] != '-' {
+	if len(k) != keyLen || !asciiHasPrefix(k, "GHOST") || k[5] != '-' || k[10] != '-' {
 		return false
 	}
-	if k[6:10] != getMachineCode() { // another PC's key: worthless here
+	mc := k[6:10]
+	if mc != getMachineCode() { // another PC's key: worthless here
 		return false
 	}
-	return k == deriveKey(k[6:10])
+	sig := hexBytes(k[11:])
+	return sig != nil && ed25519.Verify(edPub, []byte(signPrefix+mc), sig)
 }
 
-// deriveKey returns the machine-locked key for a 4-hex machine code (mirrors
-// the website verifier): GHOST-<MC>-<SIG>, SIG = first4(SHA256(salt + MC)).
-func deriveKey(mc string) string {
-	x := asciiUpper(asciiTrim(mc))
-	sum := sha256.Sum256([]byte(keyLockSalt + x))
-	return "GHOST-" + x + "-" + hexUpper4(sum)
+// hexVal maps one ASCII hex char to its nibble (255: not hex).
+func hexVal(c byte) byte {
+	switch {
+	case c >= '0' && c <= '9':
+		return c - '0'
+	case c >= 'A' && c <= 'F':
+		return c - 'A' + 10
+	case c >= 'a' && c <= 'f':
+		return c - 'a' + 10
+	}
+	return 255
+}
+
+// hexBytes decodes an even-length hex string into bytes (nil: bad input).
+func hexBytes(s string) []byte {
+	if len(s)%2 != 0 {
+		return nil
+	}
+	b := make([]byte, len(s)/2)
+	for i := 0; i < len(s); i++ {
+		v := hexVal(s[i])
+		if v == 255 {
+			return nil
+		}
+		if i%2 == 0 {
+			b[i/2] = v << 4
+		} else {
+			b[i/2] |= v
+		}
+	}
+	return b
 }
 
 // hexUpper4 renders the first two digest bytes as 4 uppercase hex chars.
@@ -218,7 +264,7 @@ func unlockPack() error {
 func cliUnlock(key string) {
 	if !validateKey(key) {
 		cliNotify(false, "Invalid key: "+asciiUpper(asciiTrim(key))+
-			"\n\nKeys look like GHOST-XXXX-YYYY. Get yours at ghostoperator.vercel.app/#supporter, then run:\n\n  GhostOperator.exe --unlock GHOST-XXXX-YYYY")
+			"\n\nKeys look like GHOST-<PC>-<SIGNATURE> — get yours at ghostoperator.vercel.app/#supporter after your $7 Solana payment, then run:\n\n  GhostOperator.exe --unlock GHOST-<PC>-<SIGNATURE>")
 		return
 	}
 	if err := unlockPack(); err != nil {

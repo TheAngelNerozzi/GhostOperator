@@ -2,21 +2,70 @@ package main
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestDeriveKeyGolden(t *testing.T) {
-	// Golden values from the spec:
-	// SHA256("GHOSTOPERATOR_V2_LOCK:8F3A")[:4] = 7E98
-	// SHA256("GHOSTOPERATOR_V2_LOCK:ABCD")[:4] = 1D89
-	if got := deriveKey("8F3A"); got != "GHOST-8F3A-7E98" {
-		t.Fatalf("deriveKey(8F3A) = %q, want GHOST-8F3A-7E98", got)
+func TestEmbeddedIssuerKeyShape(t *testing.T) {
+	if len(edPub) != ed25519.PublicKeySize {
+		t.Fatalf("embedded issuer key must be 32 bytes, got %d", len(edPub))
 	}
-	if got := deriveKey("ABCD"); got != "GHOST-ABCD-1D89" {
-		t.Fatalf("deriveKey(ABCD) = %q, want GHOST-ABCD-1D89", got)
+	if !strings.EqualFold(hex.EncodeToString(edPub), edPubHex) {
+		t.Fatal("edPub must decode exactly from edPubHex")
+	}
+}
+
+func TestValidateKeyRoundTrip(t *testing.T) {
+	// Tests sign with a throwaway keypair: the real private key is never
+	// needed in this repo — swap the embedded public key for the test one.
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edPub = pub
+	t.Cleanup(func() { edPub = mustPub(edPubHex) })
+	mc := getMachineCode()
+	key := "GHOST-" + mc + "-" + strings.ToUpper(hex.EncodeToString(ed25519.Sign(priv, []byte(signPrefix+mc))))
+	if !validateKey(key) {
+		t.Fatalf("expected an issuer-signed key to validate")
+	}
+	if !validateKey(strings.ToLower(key)) { // pasted in lowercase must work too
+		t.Fatalf("expected lowercase %q to validate", key[:32]+"…")
+	}
+	if !validateKey("  " + key + "  ") { // pasted with whitespace
+		t.Fatalf("expected padded key to validate")
+	}
+}
+
+func TestValidateKeyRejects(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	edPub = pub
+	t.Cleanup(func() { edPub = mustPub(edPubHex) })
+	mc := getMachineCode()
+	sig := ed25519.Sign(priv, []byte(signPrefix+mc))
+	h := strings.ToUpper(hex.EncodeToString(sig))
+	bad := make([]byte, len(sig))
+	copy(bad, sig)
+	bad[0] ^= 1 // flip one signature bit
+	for _, k := range []string{
+		"",
+		"GHOST-8F3A-7E98",            // legacy symmetric key
+		"GHOST-ABCD-648C",            // legacy symmetric key
+		"GHOST-" + mc + "-" + h[:16], // truncated prefix: only the FULL signature verifies offline
+		"GHOST-" + mc + "-" + strings.ToUpper(hex.EncodeToString(bad)), // corrupted signature
+		"GHOST-XXXX-" + h,                    // foreign machine code
+		"GHOST-" + mc + "-" + h[:126] + "ZZ", // non-hex tail
+		"PIZZA-" + mc + "-" + h,              // wrong prefix
+		"GHOST_" + mc + "_" + h,              // wrong separators
+	} {
+		if validateKey(k) {
+			t.Fatalf("expected %q to be rejected", k[:min(24, len(k))]+"…")
+		}
 	}
 }
 
@@ -28,55 +77,6 @@ func TestGetMachineCodeShape(t *testing.T) {
 	for _, c := range mc {
 		if !strings.ContainsRune(hexDigits, c) {
 			t.Fatalf("machine code %q must be uppercase hex", mc)
-		}
-	}
-}
-
-func TestValidateKeyRoundTrip(t *testing.T) {
-	key := deriveKey(getMachineCode())
-	if !validateKey(key) {
-		t.Fatalf("expected this PC's key %q to validate", key)
-	}
-	if !validateKey(strings.ToLower(key)) { // pasted in lowercase must work too
-		t.Fatalf("expected lowercase %q to validate", key)
-	}
-	if !validateKey("  " + key + "  ") { // pasted with whitespace
-		t.Fatalf("expected padded %q to validate", key)
-	}
-}
-
-func TestValidateKeyMachineLock(t *testing.T) {
-	// A key derived for a foreign machine code can never validate here:
-	// "XXXX" is not hex, so it can never equal getMachineCode().
-	if validateKey(deriveKey("XXXX")) {
-		t.Fatal("a foreign machine's key must be rejected on this PC")
-	}
-	// The legacy pre-machine-lock golden key must be rejected too.
-	if validateKey("GHOST-ABCD-648C") {
-		t.Fatal("legacy non-locked keys must be rejected")
-	}
-}
-
-func TestValidateKeyRejects(t *testing.T) {
-	good := deriveKey(getMachineCode())
-	broken := good[:14]
-	if good[14] == '0' {
-		broken += "1" // corrupt the signature deterministically
-	} else {
-		broken += "0"
-	}
-	for _, bad := range []string{
-		"",
-		"GHOST-8F3A",
-		broken,                       // wrong signature
-		"GHOST-ABCDE-" + good[11:15], // seed too long
-		"GHOST-AB-" + good[11:15],    // seed too short
-		good + "C",                   // suffix too long
-		"PIZZA-" + good[6:15],        // wrong prefix
-		"GHOST_" + good[6:10] + "_" + good[11:15], // wrong separator
-	} {
-		if validateKey(bad) {
-			t.Fatalf("expected %q to be rejected", bad)
 		}
 	}
 }
