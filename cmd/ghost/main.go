@@ -1,26 +1,13 @@
-// GhostOperator v2.0 — the pure Go desktop pet.
-//
-// A tiny (<3MB), zero-dependency ghost that floats over your screen,
-// chases your mouse with Bézier physics, naps on your taskbar when you
-// go idle, and playfully steals your cursor when you go AFK. Double-click
-// the exe and it appears — no console window, no terminal, no setup.
-//
-// Windows binaries are compiled with:
-//
-//	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-//	  go build -ldflags "-s -w -H=windowsgui" -o dist/GhostOperator.exe ./cmd/ghost
+// GhostOperator — an ultra-minimal Windows desktop pet: an 88x88 winking
+// ghost glides above your cursor at 60 FPS; right-click it to steal your
+// cursor for four seconds, or to exit.
 package main
 
-import (
-	"fmt"
-	"os"
-
-	"github.com/TheAngelNerozzi/ghostoperator/internal/pet"
-)
+import "os"
 
 func main() {
-	if err := pet.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "👻 GhostOperator:", err)
+	if err := run(); err != nil {
+		os.Stderr.WriteString("👻 GhostOperator: " + err.Error() + "\n")
 		os.Exit(1)
 	}
 }

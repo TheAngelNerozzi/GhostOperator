@@ -1,17 +1,16 @@
 <div align="center">
 
-# 👻 GhostOperator v2.0 — The Pure Go Desktop Pet
+# 👻 GhostOperator — The Minimalist Desktop Pet
 
-**A 2MB pure Go desktop pet that floats over your code, naps on your taskbar, and steals your cursor when you go AFK.**
+**An 88×88 winking ghost that glides above your cursor at 60 FPS. The whole engine is <350 lines of Go.**
 
 [![Release](https://img.shields.io/github/v/release/TheAngelNerozzi/GhostOperator?color=38bdf8&label=%E2%AC%87%EF%B8%8F%20download)](https://github.com/TheAngelNerozzi/GhostOperator/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](https://opensource.org/licenses/MIT)
 [![Go Report Card](https://goreportcard.com/badge/github.com/TheAngelNerozzi/ghostoperator)](https://goreportcard.com/report/github.com/TheAngelNerozzi/ghostoperator)
-[![Tests](https://img.shields.io/badge/tests-100%25%20passing-16a34a)](#-build--test)
 
-**No AI bloat. No setup. No dependencies. Just pure Go fun.**
+**No AI bloat. No setup. One dependency. Just pure Go fun.**
 
-⬇️ **[Download GhostOperator.exe (1.9 MB)](https://github.com/TheAngelNerozzi/GhostOperator/releases/latest/download/GhostOperator.exe)** ⬇️
+⬇️ **[Download GhostOperator.exe](https://github.com/TheAngelNerozzi/GhostOperator/releases/latest/download/GhostOperator.exe)** ⬇️
 
 *Double-click it. The ghost just appears. That's the whole install guide.*
 
@@ -21,38 +20,32 @@
 
 ## 🎮 What does the ghost do?
 
-The pet runs a playful 60 FPS state machine with four moods:
-
-| State | What happens |
-| --- | --- |
-| 🏃 **FOLLOW** | Smoothly chases your mouse with damped-spring Bézier physics, tilting into turns. Flick your mouse fast and it goes wide-eyed `O_O` and speeds up. |
-| 😴 **NAP** | After **5 seconds** of stillness it drifts down, sits on your taskbar and naps with floating `Zzz` bubbles. |
-| 👻 **CURSOR_THIEF** | After **30 seconds** AFK it wakes up mischievous, *grabs your cursor* and drags it along organic Bézier figure-eight loops for 5 seconds — then politely puts it back. **Touch your mouse at any moment and it lets go instantly.** Keeps your PC awake with style. |
-| 🎉 **INTERACT** | **Click it** → 360° spin with floating hearts `♥`. **Grab & throw it** → real gravity, it bounces off the taskbar. **Right-click** → the menu: *Steal Cursor Now!* (on-demand hijack for videos), *Auto Cursor-Thief ON/OFF*, *Exit*. |
-
-Everything is drawn procedurally — the silhouette, the eyes, the cyan `#38bdf8` glow, the `Zzz` and `♥` particles are all signed-distance-field math recomputed every frame into a per-pixel-alpha layered window (`UpdateLayeredWindow`). No images, no fonts, no DLLs.
+- 🏃 **Follows your cursor** — a smooth `0.22` lerp toward a hover spot centered on the arrow tip and 88 px above it, so the ghost never blocks a single click.
+- 🌊 **Hovers & bobs** — a gentle `sin(t·4)·4` float keeps it alive even when your mouse is still.
+- ↔️ **Flips** to face its travel direction — the embedded sprite is mirrored and re-uploaded on the fly.
+- 👻 **Steal Cursor Now!** — right-click the ghost and it drags your cursor along a `sin/cos` figure-eight for 4 seconds. Touch your mouse and it lets go instantly; when time's up it puts the cursor back where it found it.
+- 🚪 **Exit** — right-click → Exit. That's the whole UI.
 
 ## ✨ Why you'll like it
 
-- 🪶 **1.9 MB single `.exe`** — smaller than your average emoji pack, and it's a fully independent program.
-- 🙈 **Zero console window** — compiled with `-H=windowsgui`, double-click and only the ghost appears.
-- 🧩 **Zero dependencies** — `user32.dll` / `gdi32.dll` syscalls through `golang.org/x/sys/windows`, `CGO_ENABLED=0`. Nothing is downloaded, nothing phones home, nothing is installed.
-- 🛡️ **Click-through where it's transparent** — per-pixel hit testing: clicks pass through empty space around the ghost, and it never steals focus from your editor (`WS_EX_NOACTIVATE`).
-- 🧠 **Anti-AFK with style** — the cursor theft doubles as a presence indicator for Slack/Teams while looking like a pet being a pet.
-- 🧪 **Tested everywhere** — the entire brain (state machine, physics, renderer) is platform-agnostic and unit-tested on Windows, macOS and Linux CI.
+- 🪶 **One tiny `.exe`** — a fully independent program: no installer, no console window, nothing phones home.
+- 🧩 **One dependency** — `golang.org/x/sys/windows` for the user32/gdi32 syscalls, `CGO_ENABLED=0`.
+- 🛡️ **Never steals focus** — `WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`, repositioned every tick with `SWP_NOSIZE | SWP_NOACTIVATE`.
+- 🖥️ **DPI-correct** — `SetProcessDpiAwarenessContext(PER_MONITOR_AWARE_V2)` (with a `SetProcessDPIAware` fallback) keeps cursor and window in the same physical-pixel space on 125 %/150 % scaled laptops.
+- 📖 **Readable in one sitting** — the entire Win32 engine is one 330-line file.
 
 ## 🖥️ Platform support
 
 | Platform | Status |
 | --- | --- |
-| **Windows 10/11 (amd64)** | ✅ Full pet — layered window, cursor physics, the whole show. |
-| macOS / Linux | 🧠 The pet's brain compiles and passes all tests (cross-platform core); only the Win32 window shell is Windows-only. |
+| **Windows 10/11 (amd64)** | ✅ Full pet. |
+| macOS / Linux | 🛠️ Builds for CI only (`pet_stub.go` reports the platform limit). |
 
 ## 🔨 Build & Test
 
 ```bash
-go test ./...            # the whole brain, any OS
-go vet ./...
+go test ./...                       # any OS (CI builds the stub)
+GOOS=windows GOARCH=amd64 go vet ./...
 
 # The release binary (no console window, stripped):
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
@@ -62,26 +55,23 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 ## 📐 How it's built
 
 ```
-cmd/ghost/          entry point (links the Windows icon resource)
-internal/pet/       the pet
-  pet.go            state machine: FOLLOW / NAP / CURSOR_THIEF / SPIN / DRAG / FALL
-  physics.go        springs, easing, Bézier figure-eight theft path
-  particles.go      Zzz / ♥ / spark glyphs (analytic SDF shapes)
-  render.go         procedural ghost renderer (96x96 premultiplied ARGB)
-  window_windows.go Win32 layered-window engine (pure syscalls, 60 FPS loop)
-  window_stub.go    graceful non-Windows stub
-internal/eml/       pure-Go CORDIC math framework (sin/cos/sqrt, cubic Bézier)
+cmd/ghost/
+  main.go           entry point
+  pet_windows.go    the whole engine: layered window + 60 FPS SetTimer loop + lerp
+  pet_stub.go       non-Windows stub
+  ghost.png         the embedded 88×88 sprite (premultiplied ARGB via UpdateLayeredWindow)
+  resource.syso     Windows icon / manifest branding
 ```
 
-The ghost chases with a tunable damped spring, the theft path rides two cubic Bézier loops through the CORDIC framework in `internal/eml`, and every frame is blended with premultiplied-alpha "source over" compositing straight into a top-down DIB section. Emergency stop: touching your physical mouse during a theft releases the cursor instantly — the pet checks the delta between the real cursor and its own last injected position every frame.
+One `runtime.LockOSThread()`-bound `GetMessage` pump, one 16 ms `SetTimer`, one lerp:
+`GetCursorPos` → `ghost += (target − ghost) · 0.22` → `SetWindowPos(HWND_TOPMOST, …)`.
+The premultiplied-ARGB sprite is uploaded with `UpdateLayeredWindow` once at startup and on every direction flip; on the first valid cursor sample the ghost materializes directly on your cursor — never at the spawn point.
 
 ## ❓ FAQ
 
-**Is this malware?** No — it's ~2,900 lines of pure Go that move a cute ghost and occasionally your mouse pointer for 5 seconds. No network access, no persistence, no installer; delete the exe and it's gone. Source is 100% readable right here.
+**Is this malware?** No — it's <350 lines of pure Go that draw a cute ghost and occasionally move your pointer for 4 seconds after you *right-click and ask it to*. No network access, no persistence, no installer; delete the exe and it's gone.
 
-**Can it interfere with my work?** It never steals focus, it's click-through where transparent, and you can disable the AFK thief from the right-click menu.
-
-**Why "GhostOperator"?** It started as a visual automation agent (v1.x) and pivoted into the funnest possible use of `SetCursorPos`.
+**Why "GhostOperator"?** It started as a visual automation agent (v1.x), became a playful pet (v2.0), and is now the funniest possible use of `SetCursorPos` in under 350 lines of Go.
 
 ## 🤝 Sponsors
 

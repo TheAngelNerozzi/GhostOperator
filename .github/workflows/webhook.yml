@@ -54,9 +54,9 @@ jobs:
           tag_name: latest
           name: "GhostOperator v2.0 Desktop Pet (rolling latest)"
           body: |
-            Rolling build of `main` — the pure Go desktop pet.
-            - 🏃 Follows your mouse · 😴 naps on your taskbar · 👻 steals your cursor when AFK
-            - 1.9 MB, zero dependencies, no console window
+            Rolling build of `main` — the minimalist desktop pet.
+            - 🏃 Glides above your cursor at 60 FPS · 👻 steals your cursor on demand (right-click)
+            - <350 lines of Go, one dependency, no console window
             Verify with checksums.txt (SHA256).
           files: |
             GhostOperator.exe
