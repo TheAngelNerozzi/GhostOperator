@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GHOST OPERATOR v{{VERSION}}</title>
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+
+<!-- Ollama Setup Banner (Simulation / Fallback Mode) -->
+<div id="setup-banner" style="display:none">
+  <div class="banner-icon">&#9432;</div>
+  <div class="banner-text">
+    <strong data-i18n="banner_title">Simulation / Fallback Mode</strong>
+    <span data-i18n="banner_desc">Ollama was not detected on 127.0.0.1:11434. The dashboard stays available: install Ollama and pull the model to enable full AI vision.</span>
+  </div>
+</div>
+
+<!-- Interruption Modal -->
+<div id="modal">
+  <div class="modal-icon">!</div>
+  <div class="modal-title" data-i18n="modal_title">INTERRUPTION DETECTED</div>
+  <div class="modal-desc" data-i18n="modal_desc">Mouse movement detected. Continue mission?</div>
+  <button class="modal-btn" onclick="continuar()" data-i18n="modal_btn">Continue Mission</button>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="header-left">
+    <div class="logo">Ghost Operator<span class="ver">v{{VERSION}}</span></div>
+  </div>
+  <div class="header-right">
+    <select class="lang-select" id="lang" onchange="setLang(this.value)">
+      <option value="es">Espanol</option>
+      <option value="en" selected>English</option>
+      <option value="fr">Francais</option>
+      <option value="zh">中文</option>
+    </select>
+    <div class="health-badge">
+      <div class="health-dot" id="health-dot"></div>
+      <span id="health-text" data-i18n="ai_checking">Checking AI...</span>
+    </div>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<main>
+  <aside>
+    <div class="sidebar-group">
+      <div class="sidebar-label" data-i18n="sec_engine">Engine</div>
+      <div class="info-card">
+        <div class="info-row">
+          <span class="label" id="ollama-label">Ollama</span>
+          <span class="value" id="ollama-status">...</span>
+        </div>
+        <div class="info-row">
+          <span class="label" id="model-label">Model</span>
+          <span class="value" id="model-status">...</span>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label" data-i18n="sec_vision">Vision System</div>
+      <div class="info-card">
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_density">Density</span>
+          <span class="value" id="grid-density">...</span>
+        </div>
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_grid">Grid Overlay</span>
+          <span class="value ok" data-i18n="lbl_active">Active</span>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label" data-i18n="sec_system">System</div>
+      <div class="info-card">
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_platform">Platform</span>
+          <span class="value" id="sys-platform">...</span>
+        </div>
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_hotkey">Hotkey</span>
+          <span class="value">Alt+G</span>
+        </div>
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_version">Version</span>
+          <span class="value" id="current-version">v{{VERSION}}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Update Notification -->
+    <div class="sidebar-group" id="update-section" style="display:none">
+      <div class="sidebar-label" data-i18n="sec_update">Update</div>
+      <div class="info-card update-card">
+        <div class="update-badge" id="update-badge">NEW</div>
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_latest">Latest</span>
+          <span class="value" id="latest-version">...</span>
+        </div>
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_size">Size</span>
+          <span class="value" id="update-size">...</span>
+        </div>
+        <button class="update-btn" id="update-btn" onclick="applyUpdate()" data-i18n="btn_update">Update Now</button>
+      </div>
+    </div>
+
+    <div class="sidebar-group" id="update-ok-section">
+      <div class="sidebar-label" data-i18n="sec_update">Update</div>
+      <div class="info-card">
+        <div class="info-row">
+          <span class="label" data-i18n="lbl_status">Status</span>
+          <span class="value ok" id="update-status-text" data-i18n="upd_checking">Checking...</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="console">
+    <div id="log">
+      <div class="sys">Ghost Operator v{{VERSION}}</div>
+      <div class="sys" data-i18n="msg_ready">Ready. Awaiting instructions...</div>
+    </div>
+    <div class="input-bar">
+      <span class="prompt">></span>
+      <input type="hidden" id="csrf_token" value="{{CSRF_TOKEN}}">
+      <input type="text" id="intent" data-i18n-placeholder="input_placeholder" placeholder="Enter a command..." autofocus>
+      <button class="exec-btn" onclick="ejecutar()" data-i18n="btn_exec">Run</button>
+    </div>
+  </div>
+</main>
+
+<script src="/assets/app.js"></script>
+</body>
+</html>
