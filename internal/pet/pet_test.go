@@ -236,7 +236,7 @@ func TestDragThrowAndBounce(t *testing.T) {
 	// Grab and fling upward-right.
 	p.PressDown(800, 500)
 	for i := 0; i < 20; i++ {
-		p.PressMove(float64(800 + i*12), float64(500 - i*8))
+		p.PressMove(float64(800+i*12), float64(500-i*8))
 		step(p, 16*time.Millisecond, float64(800+i*12), float64(500-i*8))
 	}
 	p.PressUp(1040, 340)
@@ -314,34 +314,52 @@ func TestRenderBasics(t *testing.T) {
 	}
 }
 
-func TestRenderEyeMoodsDiffer(t *testing.T) {
-	countEyePixels := func(p *Pet) int {
+func TestRenderFlipsWithDirection(t *testing.T) {
+	frame := func(p *Pet) []byte {
 		img := Render(p)
-		n := 0
-		for i := 0; i < 96*96; i++ {
-			r, a := img.Pix[i*4], img.Pix[i*4+3]
-			if a > 150 && r < 60 { // dark navy eye pixels
-				n++
-			}
-		}
-		return n
+		cp := make([]byte, len(img.Pix))
+		copy(cp, img.Pix)
+		return cp
 	}
 
 	p := New(testBounds)
-	normal := countEyePixels(p)
+	// Freeze motion so only the flip differs between frames.
+	p.bobPhase, p.Tilt, p.SpinAngle, p.VX, p.VY = 0, 0, 0, 0, 0
 
-	p.Eye = EyesSurprised
-	surprised := countEyePixels(p)
+	p.Facing = -1 // moving left: original sprite orientation
+	left := frame(p)
+	p.Facing = 1 // moving right: mirrored sprite
+	right := frame(p)
 
-	p.Eye = EyesSleepy
-	sleepy := countEyePixels(p)
-
-	if surprised <= normal {
-		t.Fatalf("O_O eyes (%d px) should be bigger than normal (%d px)", surprised, normal)
+	diff := 0
+	for i := 0; i < 96*96; i++ {
+		if abs8(left[i*4], right[i*4]) > 40 || abs8(left[i*4+3], right[i*4+3]) > 40 {
+			diff++
+		}
 	}
-	if sleepy >= normal {
-		t.Fatalf("sleepy line eyes (%d px) should be thinner than normal (%d px)", sleepy, normal)
+	if diff < 200 {
+		t.Fatalf("sprite flip changed only %d pixels, want a mirrored ghost", diff)
 	}
+
+	// Facing within the dead zone keeps the original orientation.
+	p.Facing = 0
+	neutral := frame(p)
+	diff = 0
+	for i := 0; i < 96*96; i++ {
+		if abs8(left[i*4+3], neutral[i*4+3]) > 2 {
+			diff++
+		}
+	}
+	if diff != 0 {
+		t.Fatalf("neutral facing must not flip (%d px differ)", diff)
+	}
+}
+
+func abs8(a, b byte) int {
+	if a > b {
+		return int(a - b)
+	}
+	return int(b - a)
 }
 
 func TestRenderParticlesChangeTheFrame(t *testing.T) {
@@ -354,7 +372,11 @@ func TestRenderParticlesChangeTheFrame(t *testing.T) {
 
 	diff := 0
 	for i := 0; i < 96*96; i++ {
-		if math.Abs(float64(base.Pix[i*4+3])-float64(with.Pix[i*4+3])) > 24 {
+		// Particles change alpha over the transparent halo and color over
+		// the solid 3D sprite — count either kind of visible change.
+		da := math.Abs(float64(base.Pix[i*4+3]) - float64(with.Pix[i*4+3]))
+		dr := math.Abs(float64(base.Pix[i*4]) - float64(with.Pix[i*4]))
+		if da > 24 || dr > 24 {
 			diff++
 		}
 	}

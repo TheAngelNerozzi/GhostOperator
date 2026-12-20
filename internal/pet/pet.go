@@ -369,7 +369,7 @@ func (p *Pet) updateNap(dts float64) {
 	p.zzzTimer -= dts
 	if p.zzzTimer <= 0 {
 		p.zzzTimer = 0.9
-		p.spawn(ParticleZzz, p.X+13, p.Y-30, 9, -13, 1.9, 5)
+		p.spawn(ParticleZzz, p.X+15, p.Y-34, 9, -13, 1.9, 8)
 	}
 
 	// Wake up on any movement.
