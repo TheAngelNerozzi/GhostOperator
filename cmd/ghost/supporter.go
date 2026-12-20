@@ -1,0 +1,260 @@
+package main
+
+// Offline Supporter Pack: deterministic license keys, persistent state and
+// the skin registry. Pure stdlib — no network, no DLLs. A key is
+// GHOST-XXXX-YYYY where YYYY equals the first 4 uppercase hex characters of
+// SHA256("GHOSTOPERATOR_V2_SALT:" + XXXX); verification works fully offline.
+//
+// Deliberately dependency-light: no encoding/json, strings, hex or filepath —
+// the helpers below are a few bytes of hand-rolled ASCII work so the exe
+// stays ~2MB (bytes and strconv are already linked by image/png).
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"image"
+	"os"
+	"strconv"
+)
+
+const (
+	keySalt   = "GHOSTOPERATOR_V2_SALT:"
+	hexDigits = "0123456789ABCDEF"
+)
+
+// demoMode comes from --supporter-demo: the creator can preview every skin
+// and trick for promo recordings; nothing is persisted in demo mode.
+var demoMode bool
+
+type licenseState struct {
+	Unlocked bool
+	Skin     string
+}
+
+var license = licenseState{Skin: "classic"}
+
+type skinDef struct {
+	id, label string
+	supporter bool
+}
+
+// skins is the right-click menu order; supporter entries need an unlocked pack.
+var skins = []skinDef{
+	{"classic", "Classic Ghost (Free)", false},
+	{"matrix", "Matrix Hacker", true},
+	{"cyberpunk", "Cyberpunk Neon", true},
+	{"gold", "24K Gold", true},
+	{"ninja", "Shadow Ninja", true},
+}
+
+func currentSkin() skinDef {
+	for _, s := range skins {
+		if s.id == license.Skin {
+			return s
+		}
+	}
+	return skins[0] // unknown skin in state.json: fall back to classic
+}
+
+func packUnlocked() bool { return license.Unlocked || demoMode }
+
+// validateKey checks GHOST-XXXX-YYYY (any case): YYYY must equal the first 4
+// uppercase hex chars of SHA256(keySalt + XXXX). The canonical key is exactly
+// 15 ASCII bytes: "GHOST-" + XXXX + "-" + YYYY.
+func validateKey(key string) bool {
+	k := asciiUpper(asciiTrim(key))
+	if len(k) != 15 || !asciiHasPrefix(k, "GHOST") || k[5] != '-' || k[10] != '-' {
+		return false
+	}
+	sum := sha256.Sum256([]byte(keySalt + k[6:10]))
+	return k[11:15] == hexUpper4(sum)
+}
+
+// deriveKey returns the valid key for a given XXXX (mirrors the website
+// verifier and the key generator).
+func deriveKey(xxxx string) string {
+	x := asciiUpper(asciiTrim(xxxx))
+	sum := sha256.Sum256([]byte(keySalt + x))
+	return "GHOST-" + x + "-" + hexUpper4(sum)
+}
+
+// hexUpper4 renders the first two digest bytes as 4 uppercase hex chars.
+func hexUpper4(sum [32]byte) string {
+	return string([]byte{
+		hexDigits[sum[0]>>4], hexDigits[sum[0]&15],
+		hexDigits[sum[1]>>4], hexDigits[sum[1]&15],
+	})
+}
+
+func asciiUpper(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'a' && c <= 'z' {
+			b[i] = c - 32
+		}
+	}
+	return string(b)
+}
+
+func asciiTrim(s string) string {
+	for len(s) > 0 {
+		if c := s[0]; c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			break
+		}
+		s = s[1:]
+	}
+	for len(s) > 0 {
+		if c := s[len(s)-1]; c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			break
+		}
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+func asciiHasPrefix(s, prefix string) bool {
+	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
+}
+
+// statePath resolves %APPDATA%\GhostOperator\state.json (os.UserConfigDir is
+// %AppData% on Windows).
+func statePath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	sep := string(os.PathSeparator)
+	return dir + sep + "GhostOperator" + sep + "state.json", nil
+}
+
+// loadLicense restores the persisted unlock state and selected skin. The
+// state file is written by saveLicense below: {"unlocked":true,"skin":"…"}.
+func loadLicense() {
+	p, err := statePath()
+	if err != nil {
+		return
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return // first run: defaults
+	}
+	if bytes.Contains(data, []byte(`"unlocked":true`)) {
+		license.Unlocked = true
+	}
+	if i := bytes.Index(data, []byte(`"skin":"`)); i >= 0 {
+		rest := data[i+8:]
+		if j := bytes.IndexByte(rest, '"'); j > 0 {
+			license.Skin = string(rest[:j])
+		}
+	}
+}
+
+// saveLicense persists the state with owner-only permissions (0600).
+func saveLicense() error {
+	p, err := statePath()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dirName(p), 0o755); err != nil {
+		return err
+	}
+	data := []byte(`{"unlocked":` + strconv.FormatBool(license.Unlocked) +
+		`,"skin":"` + license.Skin + `"}` + "\n")
+	return os.WriteFile(p, data, 0o600)
+}
+
+// dirName returns everything before the last path separator (filepath.Dir
+// without linking path/filepath).
+func dirName(p string) string {
+	for i := len(p) - 1; i > 0; i-- {
+		if os.IsPathSeparator(p[i]) {
+			return p[:i]
+		}
+	}
+	return p
+}
+
+// unlockPack flips the pack on and persists it.
+func unlockPack() error {
+	license.Unlocked = true
+	return saveLicense()
+}
+
+// setSkin persists the selected skin id.
+func setSkin(id string) error {
+	license.Skin = id
+	return saveLicense()
+}
+
+// ── Skins ─────────────────────────────────────────────────────────────────
+
+// tintSkin remaps the sprite's straight-alpha pixels toward the selected
+// skin palette and stamps the pixel-art overlays (shades, headband). Runs on
+// a fully opaque body with antialiased edges, so a luminance ramp reads well.
+func tintSkin(img *image.NRGBA) {
+	var lo, mid, hi [3]uint8
+	switch license.Skin {
+	case "matrix":
+		lo, mid, hi = [3]uint8{0x00, 0x1a, 0x05}, [3]uint8{0x00, 0xff, 0x41}, [3]uint8{0x7d, 0xff, 0x9e}
+	case "cyberpunk":
+		lo, mid, hi = [3]uint8{0x8a, 0x0f, 0x6d}, [3]uint8{0xff, 0x2e, 0xc4}, [3]uint8{0x35, 0xf0, 0xff}
+	case "gold":
+		lo, mid, hi = [3]uint8{0x5c, 0x3a, 0x00}, [3]uint8{0xff, 0xd7, 0x00}, [3]uint8{0xff, 0xf1, 0xa8}
+	case "ninja":
+		lo, mid, hi = [3]uint8{0x0a, 0x0a, 0x0f}, [3]uint8{0x26, 0x26, 0x33}, [3]uint8{0x55, 0x55, 0x66}
+	default:
+		return // classic: untouched
+	}
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			i := img.PixOffset(x, y)
+			if img.Pix[i+3] == 0 {
+				continue
+			}
+			r, g, bl := img.Pix[i], img.Pix[i+1], img.Pix[i+2]
+			lum := (uint32(r)*299 + uint32(g)*587 + uint32(bl)*114) / 1000
+			var c [3]uint32
+			if lum < 128 {
+				c = mix(lo, mid, uint32(lum)*2)
+			} else {
+				c = mix(mid, hi, (uint32(lum)-128)*2)
+			}
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2] = byte(c[0]), byte(c[1]), byte(c[2])
+		}
+	}
+	if license.Skin == "matrix" { // pixel shades over the eye line
+		shades := [3]uint8{0x10, 0x10, 0x18}
+		stamp(img, shades, 20, 20, 42, 34) // left lens (open eye)
+		stamp(img, shades, 46, 20, 66, 34) // right lens (wink)
+		stamp(img, shades, 40, 24, 48, 28) // bridge
+		stamp(img, shades, 12, 22, 22, 26) // left arm
+		stamp(img, shades, 64, 22, 74, 26) // right arm
+	}
+	if license.Skin == "ninja" { // crimson headband + knot tails
+		stamp(img, [3]uint8{0xc8, 0x1e, 0x2e}, 14, 14, 74, 24)
+		stamp(img, [3]uint8{0xa0, 0x14, 0x22}, 66, 24, 72, 38)
+	}
+}
+
+// mix lerps two RGB triples (t: 0..255).
+func mix(a, b [3]uint8, t uint32) [3]uint32 {
+	return [3]uint32{
+		(uint32(a[0])*(255-t) + uint32(b[0])*t) / 255,
+		(uint32(a[1])*(255-t) + uint32(b[1])*t) / 255,
+		(uint32(a[2])*(255-t) + uint32(b[2])*t) / 255,
+	}
+}
+
+// stamp fills opaque sprite pixels in the rect with the given RGB.
+func stamp(img *image.NRGBA, c [3]uint8, x0, y0, x1, y1 int) {
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			i := img.PixOffset(x, y)
+			if img.Pix[i+3] == 0 {
+				continue
+			}
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2] = c[0], c[1], c[2]
+		}
+	}
+}

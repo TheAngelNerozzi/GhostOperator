@@ -23,7 +23,9 @@
 - 🏃 **Follows your cursor** — a smooth `0.22` lerp toward a hover spot centered on the arrow tip and 88 px above it, so the ghost never blocks a single click.
 - 🌊 **Hovers & bobs** — a gentle `sin(t·4)·4` float keeps it alive even when your mouse is still.
 - ↔️ **Flips** to face its travel direction — the embedded sprite is mirrored and re-uploaded on the fly.
-- 👻 **Steal Cursor Now!** — right-click the ghost and it drags your cursor along a `sin/cos` figure-eight for 4 seconds. Touch your mouse and it lets go instantly; when time's up it puts the cursor back where it found it.
+- 👻 **Cursor tricks** — right-click → `Cursor Tricks 🪄 ▸`: the classic **Figure-8 Loop** (free), or the supporter-only **Draw Heart ♥** along a `16sin³(t)` parametric heart. Touch your mouse and any trick lets go instantly; when time's up the cursor returns where it was found.
+- 🎨 **Skins** — right-click → `Skins 👻 ▸`: Classic Ghost (free), plus **Matrix Hacker** (neon green + pixel shades), **Cyberpunk Neon** (magenta/cyan duotone), **24K Gold** and **Shadow Ninja** (obsidian + crimson headband) — all procedural tints, no extra assets.
+- 💝 **Supporter Pack ($7)** — unlock everything with an offline `GHOST-XXXX-YYYY` key: copy your key from [ghostoperator.vercel.app/#supporter](https://ghostoperator.vercel.app/#supporter), right-click the ghost → `Unlock Supporter Pack ($7) 🔑` and it reads the clipboard and unlocks instantly. State lives in `%APPDATA%\GhostOperator\state.json` (0600). No network, no DRM servers.
 - 🚪 **Exit** — right-click → Exit. That's the whole UI.
 
 ## ✨ Why you'll like it

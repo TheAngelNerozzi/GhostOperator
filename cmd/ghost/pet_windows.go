@@ -11,6 +11,7 @@ import (
 	"bytes"
 	_ "embed"
 	"errors"
+	"image"
 	"image/png"
 	"math"
 	"runtime"
@@ -33,15 +34,20 @@ const (
 	WM_TIMER                   = 0x0113
 	HWND_TOPMOST               = ^uintptr(0) // -1
 	SWP_NOSIZE, SWP_NOACTIVATE = 0x0001, 0x0010
-	menuSteal, menuExit        = 1, 2
+	trickFig8, trickHeart      = 1, 2 // cursor trick ids
+	menuUnlock, menuExit       = 3, 4
+	menuSkinBase               = 100 // skins[i] uses menu id menuSkinBase+i
+	MF_GRAYED, MF_CHECKED      = 0x1, 0x8
+	MF_POPUP, MF_SEPARATOR     = 0x10, 0x800
 	timerIDFrame               = 1
 	spriteW, spriteH           = 96, 96
 )
 
 // Procs hit every frame stay cached; one-shot calls use inline NewProc.
 var (
-	user32 = windows.NewLazySystemDLL("user32.dll")
-	gdi32  = windows.NewLazySystemDLL("gdi32.dll")
+	user32   = windows.NewLazySystemDLL("user32.dll")
+	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
+	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 
 	procDefWindowProcW      = user32.NewProc("DefWindowProcW")
 	procGetMessageW         = user32.NewProc("GetMessageW")
@@ -87,6 +93,7 @@ var (
 	facing                   = 1     // +1 = as drawn; -1 = mirrored
 	steal                    struct {
 		active       bool
+		kind         int
 		start        time.Time
 		ax, ay       float64 // anchor: where the cursor was found
 		lastX, lastY float64 // last injected position (abort check)
@@ -101,6 +108,7 @@ func run() error {
 	defer runtime.UnlockOSThread()
 
 	enableDPI()
+	loadLicense()                            // restore Supporter Pack state + selected skin before prepSprite
 	sw, _, _ := procGetSystemMetrics.Call(0) // SM_CXSCREEN
 	sh, _, _ := procGetSystemMetrics.Call(1) // SM_CYSCREEN
 	screenW, screenH = int(sw), int(sh)
@@ -171,21 +179,37 @@ func enableDPI() {
 	user32.NewProc("SetProcessDPIAware").Call() // Vista-era fallback
 }
 
-// prepSprite decodes the embedded 88x88 ghost.png (At().RGBA() already returns
-// premultiplied alpha) and composes it centered into the 96x96 BGRA DIB frame.
+// prepSprite decodes the embedded 88x88 ghost.png, applies the selected skin
+// tint and composes it centered into the 96x96 premultiplied-BGRA DIB frame.
 func prepSprite() error {
 	img, err := png.Decode(bytes.NewReader(ghostPNG))
 	if err != nil {
 		return err
 	}
-	sprite = make([]byte, spriteW*spriteH*4)
 	b := img.Bounds()
-	ox, oy := (spriteW-b.Dx())/2, (spriteH-b.Dy())/2
+	src := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			r, g, bl, a := img.At(x, y).RGBA()
-			i := ((y-b.Min.Y+oy)*spriteW + x - b.Min.X + ox) * 4
-			sprite[i], sprite[i+1], sprite[i+2], sprite[i+3] = byte(bl>>8), byte(g>>8), byte(r>>8), byte(a>>8)
+			i := src.PixOffset(x-b.Min.X, y-b.Min.Y)
+			src.Pix[i+3] = byte(a >> 8)
+			if a > 0 { // un-premultiply to straight RGBA so tinting stays true
+				src.Pix[i+0] = byte(r * 0xFF / a)
+				src.Pix[i+1] = byte(g * 0xFF / a)
+				src.Pix[i+2] = byte(bl * 0xFF / a)
+			}
+		}
+	}
+	tintSkin(src)
+	sprite = make([]byte, spriteW*spriteH*4)
+	ox, oy := (spriteW-b.Dx())/2, (spriteH-b.Dy())/2
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			i := src.PixOffset(x, y)
+			r, g, bl, a := src.Pix[i], src.Pix[i+1], src.Pix[i+2], src.Pix[i+3]
+			j := ((y+oy)*spriteW + x + ox) * 4
+			sprite[j+0], sprite[j+1] = byte(uint16(bl)*uint16(a)/0xFF), byte(uint16(g)*uint16(a)/0xFF)
+			sprite[j+2], sprite[j+3] = byte(uint16(r)*uint16(a)/0xFF), a
 		}
 	}
 	return nil
@@ -237,15 +261,21 @@ func frameTick() {
 		}
 		trackX, trackY = mx, my
 	}
-	if steal.active { // drive the stolen cursor along a sin/cos figure-eight
-		u := time.Since(steal.start).Seconds() / 4 // 4-second theft
+	if steal.active { // drive the stolen cursor along the selected trick
+		u := time.Since(steal.start).Seconds() / 4 // 4-second trick
 		if u >= 1 {                                // time's up: put the cursor back where it was found
 			steal.active = false
 			procSetCursorPos.Call(uintptr(int32(steal.ax)), uintptr(int32(steal.ay)))
 		} else {
 			theta := u * 2 * math.Pi
-			sx := min(max(steal.ax+140*math.Sin(theta), 8), float64(screenW)-8)
-			sy := min(max(steal.ay+90*math.Sin(theta)*math.Cos(theta), 8), float64(screenH)-8)
+			dx, dy := 140*math.Sin(theta), 90*math.Sin(theta)*math.Cos(theta) // figure-8 loop
+			if steal.kind == trickHeart {                                     // 16sin³(t), 13cos(t)-5cos(2t)-2cos(3t)-cos(4t)
+				s := math.Sin(theta)
+				hx, hy := 16*s*s*s, 13*math.Cos(theta)-5*math.Cos(2*theta)-2*math.Cos(3*theta)-math.Cos(4*theta)
+				dx, dy = 9*hx, -9*(hy+2) // scaled, y-flipped for screen space, centered
+			}
+			sx := min(max(steal.ax+dx, 8), float64(screenW)-8)
+			sy := min(max(steal.ay+dy, 8), float64(screenH)-8)
 			procSetCursorPos.Call(uintptr(int32(sx)), uintptr(int32(sy)))
 			steal.lastX, steal.lastY = sx, sy
 			trackX, trackY = sx, sy // the ghost visibly pulls the cursor
@@ -271,8 +301,8 @@ func frameTick() {
 		uintptr(int32(ghostX)), uintptr(int32(ghostY+bobY)), 0, 0, SWP_NOSIZE|SWP_NOACTIVATE)
 }
 
-// beginSteal anchors the figure-eight at the cursor; it runs on WM_TIMER ticks.
-func beginSteal() {
+// beginSteal anchors the selected trick at the cursor; it runs on WM_TIMER ticks.
+func beginSteal(kind int) {
 	if steal.active {
 		return
 	}
@@ -280,7 +310,7 @@ func beginSteal() {
 	if !ok {
 		return
 	}
-	steal.active, steal.start = true, time.Now()
+	steal.active, steal.kind, steal.start = true, kind, time.Now()
 	steal.ax = min(max(mx, 160), float64(screenW)-160)
 	steal.ay = min(max(my, 120), float64(screenH)-130)
 	steal.lastX, steal.lastY = mx, my
@@ -304,25 +334,155 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 	return ret
 }
 
-// showMenu is the whole UI: steal the cursor now, or exit.
+// showMenu is the whole UI: skins, cursor tricks, Supporter Pack, exit.
 func showMenu(h uintptr) {
 	user32.NewProc("SetForegroundWindow").Call(h) // so the menu dismisses cleanly
 	menu, _, _ := user32.NewProc("CreatePopupMenu").Call()
 	if menu == 0 {
 		return
 	}
-	user32.NewProc("AppendMenuW").Call(menu, 0 /*MF_STRING*/, menuSteal, uintptr(unsafe.Pointer(utf16("Steal Cursor Now! 👻"))))
+	defer user32.NewProc("DestroyMenu").Call(menu)
+
+	skinsMenu, _, _ := user32.NewProc("CreatePopupMenu").Call()
+	for i, s := range skins {
+		label := s.label
+		if s.supporter && !packUnlocked() {
+			label += " 🔒"
+		}
+		flags := 0 /*MF_STRING*/
+		if s.id == license.Skin {
+			flags = MF_CHECKED
+		}
+		user32.NewProc("AppendMenuW").Call(skinsMenu, uintptr(flags), uintptr(menuSkinBase+i), uintptr(unsafe.Pointer(utf16(label))))
+	}
+	user32.NewProc("AppendMenuW").Call(menu, MF_POPUP, skinsMenu, uintptr(unsafe.Pointer(utf16("Skins 👻 ▸"))))
+
+	tricksMenu, _, _ := user32.NewProc("CreatePopupMenu").Call()
+	user32.NewProc("AppendMenuW").Call(tricksMenu, 0 /*MF_STRING*/, trickFig8, uintptr(unsafe.Pointer(utf16("Figure-8 Loop (Free)"))))
+	heart := "Draw Heart ♥"
+	if !packUnlocked() {
+		heart += " 🔒"
+	}
+	user32.NewProc("AppendMenuW").Call(tricksMenu, 0 /*MF_STRING*/, trickHeart, uintptr(unsafe.Pointer(utf16(heart))))
+	user32.NewProc("AppendMenuW").Call(menu, MF_POPUP, tricksMenu, uintptr(unsafe.Pointer(utf16("Cursor Tricks 🪄 ▸"))))
+
+	if packUnlocked() {
+		user32.NewProc("AppendMenuW").Call(menu, MF_GRAYED, 0, uintptr(unsafe.Pointer(utf16("Supporter Pack Active ✓"))))
+	} else {
+		user32.NewProc("AppendMenuW").Call(menu, 0 /*MF_STRING*/, menuUnlock, uintptr(unsafe.Pointer(utf16("Unlock Supporter Pack ($7) 🔑"))))
+	}
+	user32.NewProc("AppendMenuW").Call(menu, MF_SEPARATOR, 0, 0)
 	user32.NewProc("AppendMenuW").Call(menu, 0 /*MF_STRING*/, menuExit, uintptr(unsafe.Pointer(utf16("Exit GhostOperator"))))
+
 	x, y, _ := cursorPos()
 	cmd, _, _ := user32.NewProc("TrackPopupMenuEx").Call(h, 0x0100|0x0002|0x0080 /*RETURNCMD|RIGHTBUTTON|NONOTIFY*/, uintptr(int32(x)), uintptr(int32(y)), h, 0)
-	user32.NewProc("DestroyMenu").Call(menu)
 	user32.NewProc("PostMessageW").Call(h, 0 /*WM_NULL*/, 0, 0) // unwind the menu loop on a NOACTIVATE window
-	switch cmd {
-	case menuSteal:
-		beginSteal()
-	case menuExit:
+	switch {
+	case cmd >= menuSkinBase && cmd < menuSkinBase+uintptr(len(skins)):
+		selectSkin(skins[cmd-menuSkinBase])
+	case cmd == trickFig8:
+		beginSteal(trickFig8)
+	case cmd == trickHeart:
+		if packUnlocked() {
+			beginSteal(trickHeart)
+		} else {
+			lockedPrompt("Draw Heart ♥")
+		}
+	case cmd == menuUnlock:
+		tryClipboardUnlock()
+	case cmd == menuExit:
 		user32.NewProc("DestroyWindow").Call(h) // → WM_DESTROY → WM_QUIT → pump returns
 	}
+}
+
+// selectSkin switches the sprite skin (locked skins prompt for the pack).
+func selectSkin(s skinDef) {
+	if s.supporter && !packUnlocked() {
+		lockedPrompt(s.label)
+		return
+	}
+	if license.Skin == s.id {
+		return
+	}
+	license.Skin = s.id
+	_ = saveLicense() // best effort; the skin still applies in memory
+	if err := prepSprite(); err == nil {
+		uploadSprite()
+	}
+}
+
+// lockedPrompt explains how to unlock a supporter-only item.
+func lockedPrompt(what string) {
+	msgBox("🔒 Supporter Pack required",
+		what+" is part of the Supporter Pack ($7).\n\nCopy your key at ghostoperator.vercel.app/#supporter, then click 'Unlock Supporter Pack ($7) 🔑' in the ghost's menu.")
+}
+
+// tryClipboardUnlock validates a GHOST-XXXX-YYYY key pasted to the clipboard;
+// without one it opens the site so the user can grab a key first.
+func tryClipboardUnlock() {
+	if key := readClipboard(); validateKey(key) {
+		_ = unlockPack()
+		msgBox("GhostOperator", "Supporter Pack Unlocked! All Skins & Heart Trick enabled.")
+		return
+	}
+	openSupporterSite()
+	msgBox("GhostOperator",
+		"No valid key found in your clipboard.\n\nGet your $7 Supporter key at ghostoperator.vercel.app/#supporter, copy it, then click 'Unlock Supporter Pack ($7) 🔑' again.")
+}
+
+// msgBox shows a topmost info dialog (our window never takes focus).
+func msgBox(title, text string) {
+	user32.NewProc("MessageBoxW").Call(0,
+		uintptr(unsafe.Pointer(utf16(text))), uintptr(unsafe.Pointer(utf16(title))),
+		0x40|0x10000|0x40000 /*MB_ICONINFORMATION|MB_SETFOREGROUND|MB_TOPMOST*/)
+}
+
+// openSupporterSite launches the #supporter section in the default browser.
+func openSupporterSite() {
+	windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteW").Call(0,
+		uintptr(unsafe.Pointer(utf16("open"))),
+		uintptr(unsafe.Pointer(utf16("https://ghostoperator.vercel.app/#supporter"))),
+		0, 0, 1 /*SW_SHOWNORMAL*/)
+}
+
+// readClipboard returns CF_UNICODETEXT clipboard contents ("" on failure).
+func readClipboard() string {
+	opened := false
+	for i := 0; i < 10 && !opened; i++ { // the clipboard may be briefly locked
+		if r, _, _ := user32.NewProc("OpenClipboard").Call(hwnd); r != 0 {
+			opened = true
+		} else {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if !opened {
+		return ""
+	}
+	defer user32.NewProc("CloseClipboard").Call()
+	h, _, _ := user32.NewProc("GetClipboardData").Call(13 /*CF_UNICODETEXT*/)
+	if h == 0 {
+		return ""
+	}
+	lock, _, _ := syscall.Syscall(kernel32.NewProc("GlobalLock").Addr(), 1, h, 0, 0)
+	if lock == 0 {
+		return ""
+	}
+	defer syscall.Syscall(kernel32.NewProc("GlobalUnlock").Addr(), 1, h, 0, 0)
+	n, _, _ := syscall.Syscall(kernel32.NewProc("GlobalSize").Addr(), 1, h, 0, 0)
+	if n == 0 || n > 4096 {
+		n = 4096
+	}
+	// Copy the UTF-16 blob into Go memory via RtlMoveMemory: uintptr call args
+	// keep every Pointer conversion vet-clean (no rule-6 roundtrips).
+	buf := make([]uint16, n/2)
+	syscall.Syscall6(kernel32.NewProc("RtlMoveMemory").Addr(), 3,
+		uintptr(unsafe.Pointer(&buf[0])), lock, n/2*2, 0, 0, 0)
+	for i, c := range buf {
+		if c == 0 {
+			return windows.UTF16ToString(buf[:i])
+		}
+	}
+	return windows.UTF16ToString(buf)
 }
 
 func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
