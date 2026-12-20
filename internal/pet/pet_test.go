@@ -91,11 +91,35 @@ func TestFollowSpringChasesTheMouse(t *testing.T) {
 	p := New(testBounds)
 	// Park the pet, then move the mouse far away and let physics converge
 	// (keep the run under the 5s nap threshold).
-	for i := 0; i < 200; i++ {
+	for i := 0; i < 220; i++ {
 		step(p, 16*time.Millisecond, 1400, 700)
 	}
-	if math.Abs(p.X-1400-30) > 12 || math.Abs(p.Y-700+34) > 12 {
-		t.Fatalf("ghost did not settle at the hover point: (%.1f, %.1f)", p.X, p.Y)
+	if math.Abs(p.X-1400) > 12 || math.Abs(p.Y-700+40) > 12 {
+		t.Fatalf("ghost did not settle above the cursor tip: (%.1f, %.1f)", p.X, p.Y)
+	}
+}
+
+// TestGhostAnchorsAboveCursorTip pins the hotfix contract: the ghost's
+// body center rides cursorX and floats 40px above cursorY, so the sprite
+// bottom lands 8px past the arrow tip and the click hotspot at
+// (cursorX, cursorY) is never covered by the opaque body.
+func TestGhostAnchorsAboveCursorTip(t *testing.T) {
+	for _, c := range [][2]float64{{400, 300}, {1200, 640}, {640, 900}} {
+		p := New(testBounds)
+		for i := 0; i < 220; i++ {
+			step(p, 16*time.Millisecond, c[0], c[1])
+		}
+		// targetX = cursorX - spriteWidth/2  =>  center X == cursorX.
+		// targetY = cursorY - spriteHeight+8 =>  center Y == cursorY-40.
+		if math.Abs(p.X-c[0]) > 6 {
+			t.Fatalf("ghost not centered on cursor: X=%.1f want %.1f", p.X, c[0])
+		}
+		if math.Abs(p.Y-(c[1]-40)) > 6 {
+			t.Fatalf("ghost not above the tip: Y=%.1f want %.1f", p.Y, c[1]-40)
+		}
+		if p.Y+SpriteSize/2 < c[1] {
+			t.Fatalf("ghost floats detached: bottom %.1f < cursor %.1f", p.Y+SpriteSize/2, c[1])
+		}
 	}
 }
 

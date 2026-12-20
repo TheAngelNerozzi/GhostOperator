@@ -101,6 +101,15 @@ const (
 
 	SPI_GETWORKAREA = 0x004F
 
+	// SetWindowPos flags: reposition the layered window every frame with a
+	// hard guarantee (UpdateLayeredWindow's pptDst is advisory on some
+	// DWM/driver combinations and can leave the window pinned where
+	// CreateWindowExW put it — the "stuck in the corner" bug).
+	HWND_TOPMOST   = ^uintptr(0) // -1
+	SWP_NOSIZE     = 0x0001
+	SWP_NOACTIVATE = 0x0010
+	SWP_SHOWWINDOW = 0x0040
+
 	IDC_ARROW = 32512
 
 	TPM_RETURNCMD   = 0x0100
@@ -234,15 +243,15 @@ func Run() error {
 			BitCount: 32,
 		},
 	}
-	var bits uintptr
+	var bitsPtr unsafe.Pointer
 	hBmp, _, _ := procCreateDIBSection.Call(
 		hdcMem,
 		uintptr(unsafe.Pointer(&bmi)),
 		DIB_RGB_COLORS,
-		uintptr(unsafe.Pointer(&bits)),
+		uintptr(unsafe.Pointer(&bitsPtr)),
 		0, 0,
 	)
-	if hBmp == 0 || bits == 0 {
+	if hBmp == 0 || bitsPtr == nil {
 		return fmt.Errorf("CreateDIBSection failed: %v", errWindows)
 	}
 	oldBmp, _, _ := procSelectObject.Call(hdcMem, hBmp)
@@ -302,7 +311,7 @@ func Run() error {
 		// Render + blit + move in a single UpdateLayeredWindow call.
 		img := Render(p)
 		argbToBgra(img.Pix, frame)
-		copyFrame(frame, bits)
+		copyFrame(frame, bitsPtr)
 		dstPos.X = int32(p.X) - SpriteSize/2
 		dstPos.Y = int32(p.Y) - SpriteSize/2
 		procUpdateLayeredWindow.Call(
@@ -316,6 +325,16 @@ func Run() error {
 			uintptr(unsafe.Pointer(&blend)),
 			ULW_ALPHA,
 		)
+		// Hard-guarantee the screen position on EVERY single frame, keeping
+		// the ghost topmost without stealing focus or resizing. This is the
+		// authoritative move; ULW's pptDst alone is not reliable everywhere.
+		procSetWindowPos.Call(
+			hwnd,
+			HWND_TOPMOST,
+			uintptr(dstPos.X), uintptr(dstPos.Y),
+			0, 0,
+			SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW,
+		)
 
 		// Pace the loop at ~60 FPS while staying responsive to input.
 		procMsgWaitForMultiple.Call(
@@ -324,9 +343,11 @@ func Run() error {
 	}
 }
 
-// copyFrame copies the prepared BGRA frame into the DIB bits.
-func copyFrame(frame []byte, bits uintptr) {
-	dst := unsafe.Slice((*byte)(unsafe.Pointer(bits)), len(frame))
+// copyFrame copies the prepared BGRA frame into the DIB bits. The DIB
+// pointer travels as unsafe.Pointer end-to-end (never a uintptr detour) to
+// stay within the unsafe.Pointer rules.
+func copyFrame(frame []byte, bits unsafe.Pointer) {
+	dst := unsafe.Slice((*byte)(bits), len(frame))
 	copy(dst, frame)
 }
 
@@ -342,12 +363,25 @@ func argbToBgra(src []uint8, dst []byte) {
 	}
 }
 
-// cursorPos wraps GetCursorPos (returns ok=false on headless sessions).
+// cursorEverSeen latches the first real cursor sample. Some sessions
+// (fresh boot, disconnected RDP, no input yet) answer GetCursorPos with a
+// stale (0, 0); without this latch the ghost would dive into the top-left
+// corner and sit there — the reported "stuck in the corner" bug.
+var cursorEverSeen bool
+
+// cursorPos wraps GetCursorPos (returns ok=false on headless sessions and
+// before any real cursor sample, so the caller keeps its last known mouse).
 func cursorPos() (float64, float64, bool) {
 	var pt point
 	ret, _, _ := procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 	if ret == 0 {
-		return 0, 0, false
+		return 0, 0, false // call failed: never trust the zeroed POINT
+	}
+	if !cursorEverSeen {
+		if pt.X == 0 && pt.Y == 0 {
+			return 0, 0, false // (0,0) sentinel before the first real move
+		}
+		cursorEverSeen = true
 	}
 	return float64(pt.X), float64(pt.Y), true
 }

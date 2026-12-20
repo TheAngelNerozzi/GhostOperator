@@ -329,16 +329,21 @@ func (p *Pet) Update(dt time.Duration, mouse MouseState, b Bounds) {
 }
 
 // updateFollow: smooth spring chase with ease-out physics + anti-AFK timers.
+//
+// The ghost is anchored DIRECTLY ABOVE the cursor tip (never off to the
+// side): the body center tracks cursorX horizontally, and sits 40px above
+// cursorY so the sprite's bottom edge lands 8px past the tip — the arrow's
+// click hotspot stays outside the ghost's opaque body.
 func (p *Pet) updateFollow(dts float64, mouse MouseState) {
-	// Spring toward a hover point slightly above/right of the cursor so
-	// the ghost never covers the pointer it is chasing.
-	const hoverDX, hoverDY = 30, -34
-	tx := clamp(mouse.X+hoverDX, float64(p.bounds.WorkLeft)+34, float64(p.bounds.WorkRight)-34)
+	const hoverDY = -40 // sprite center 40px above the tip = hem 8px past it
+	tx := clamp(mouse.X, float64(p.bounds.WorkLeft)+34, float64(p.bounds.WorkRight)-34)
 	ty := clamp(mouse.Y+hoverDY, float64(p.bounds.WorkTop)+34, float64(p.bounds.WorkBottom)-10)
 
-	stiff, damp := 170.0, 15.0
+	// Tight, responsive spring: the ghost hugs the arrow wherever it goes,
+	// with a touch of playful overshoot on flicks.
+	stiff, damp := 320.0, 19.0
 	if p.excited > 0 {
-		stiff, damp = 260, 13 // flick: chase harder, overshoot a bit
+		stiff, damp = 430, 17 // flick: chase harder, overshoot a bit
 	}
 	p.springTo(tx, ty, dts, stiff, damp)
 	p.Tilt += (clamp(p.VX*0.0011, -0.22, 0.22) - p.Tilt) * min(1, dts*10)
@@ -395,8 +400,9 @@ func (p *Pet) updateThief(dts float64) {
 	p.warp = CursorWarp{X: px, Y: py, OK: true}
 	p.injectedX, p.injectedY = px, py
 
-	// ...and the ghost hovers just above it, pulling the strings.
-	p.springTo(px, py-26, dts, 90, 14)
+	// ...and the ghost hovers just above it, pulling the strings
+	// (same above-the-tip anchor as FOLLOW: center = cursor, -40px).
+	p.springTo(px, py-40, dts, 90, 14)
 	p.Tilt += (clamp(p.VX*0.0016, -0.3, 0.3) - p.Tilt) * min(1, dts*8)
 
 	if p.thiefTheta >= 1 {
