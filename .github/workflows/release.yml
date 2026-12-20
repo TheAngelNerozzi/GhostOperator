@@ -1,3 +1,6 @@
+# ═══════════════════════════════════════════════════════════════
+# Release pipeline — builds the pure-Go desktop pet on version tags.
+# ═══════════════════════════════════════════════════════════════
 name: "Build and Release GhostOperator"
 
 on:
@@ -8,12 +11,9 @@ on:
 permissions:
   contents: write
 
-env:
-  APP_NAME: "ghost"
-
 jobs:
   build-windows:
-    name: Build Windows (AMD64)
+    name: Build GhostOperator.exe
     runs-on: windows-latest
     steps:
       - name: Checkout Code
@@ -25,207 +25,24 @@ jobs:
           go-version: "1.26"
           cache: true
 
-      - name: Build Binary
-        run: go build -ldflags "-s -w" -o ghost-windows-amd64.exe ./cmd/ghost
+      - name: Test (pet brain runs on every OS)
+        run: go test ./... -count=1
 
-      - name: Sign Binary (Code Signing)
+      - name: Build Pet (no console window)
+        run: go build -ldflags "-s -w -H=windowsgui" -o GhostOperator.exe ./cmd/ghost
+
+      - name: Generate Checksums
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Continue"
-          Write-Host "[SIGN] Creating self-signed code signing certificate..." -ForegroundColor Cyan
+          $hash = (Get-FileHash GhostOperator.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  GhostOperator.exe" | Out-File -Encoding ascii checksums.txt
+          Get-Content checksums.txt
 
-          # Create self-signed code signing certificate
-          $cert = New-SelfSignedCertificate `
-              -Type CodeSigningCert `
-              -Subject "CN=Angel Nerozzi, O=Angel Nerozzi, C=VE" `
-              -HashAlgorithm SHA256 `
-              -KeyAlgorithm RSA `
-              -KeyLength 4096 `
-              -CertStoreLocation "Cert:\CurrentUser\My" `
-              -NotAfter (Get-Date).AddYears(3) `
-              -KeyExportPolicy Exportable `
-              -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}")
-
-          Write-Host "  Thumbprint: $($cert.Thumbprint)" -ForegroundColor Gray
-
-          # Export to PFX
-          $pfxPath = Join-Path $env:TEMP "ghost-sign.pfx"
-          $pfxPass = "ghostoperator2026sign"
-          $secPass = ConvertTo-SecureString -String $pfxPass -Force -AsPlainText
-          Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $secPass | Out-Null
-
-          # Find signtool (must be x64, not arm64)
-          $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
-              Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
-              Select-Object -First 1 -ExpandProperty FullName
-          if (-not $signtool) {
-              Write-Host "  ERROR: signtool.exe not found" -ForegroundColor Red
-              exit 1
-          }
-
-          Write-Host "  signtool: $signtool" -ForegroundColor Gray
-
-          # Sign with SHA256 + timestamp
-          & $signtool sign `
-              /f $pfxPath `
-              /p $pfxPass `
-              /sha1 $($cert.Thumbprint) `
-              /tr "http://timestamp.digicert.com" `
-              /td SHA256 `
-              /fd SHA256 `
-              ghost-windows-amd64.exe
-
-          if ($LASTEXITCODE -ne 0) {
-              Write-Host "  Signing failed!" -ForegroundColor Red
-              exit 1
-          }
-
-          Write-Host "  Signature applied successfully!" -ForegroundColor Green
-
-          # Verify (self-signed cert won't chain to trusted root — expected)
-          & $signtool verify /pa /all ghost-windows-amd64.exe 2>&1 | Out-Null
-          Write-Host "  Note: Verify warnings for self-signed cert are expected" -ForegroundColor Yellow
-
-          # Clean up and ensure success exit code
-          Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
-          exit 0
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ghost-windows-amd64
-          path: ghost-windows-amd64.exe
-
-  build-linux:
-    name: Build Linux (AMD64)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
-
-      - name: Build Binary
-        run: GOOS=linux GOARCH=amd64 go build -ldflags "-s -w" -o ghost-linux-amd64 ./cmd/ghost
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ghost-linux-amd64
-          path: ghost-linux-amd64
-
-  build-darwin:
-    name: Build macOS (AMD64)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
-
-      - name: Build Binary
-        run: GOOS=darwin GOARCH=amd64 go build -ldflags "-s -w" -o ghost-darwin-amd64 ./cmd/ghost
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ghost-darwin-amd64
-          path: ghost-darwin-amd64
-
-  build-darwin-arm:
-    name: Build macOS (ARM64)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: "1.26"
-          cache: true
-
-      - name: Build Binary
-        run: GOOS=darwin GOARCH=arm64 go build -ldflags "-s -w" -o ghost-darwin-arm64 ./cmd/ghost
-
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ghost-darwin-arm64
-          path: ghost-darwin-arm64
-
-  release:
-    name: Create Release
-    needs: [build-windows, build-linux, build-darwin, build-darwin-arm]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Download All Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: ./artifacts
-
-      - name: Prepare Files
-        run: |
-          mkdir -p ./release
-          cp ./artifacts/ghost-windows-amd64/ghost-windows-amd64.exe ./release/
-          cp ./artifacts/ghost-linux-amd64/ghost-linux-amd64 ./release/
-          chmod +x ./release/ghost-linux-amd64
-          cp ./artifacts/ghost-darwin-amd64/ghost-darwin-amd64 ./release/
-          cp ./artifacts/ghost-darwin-arm64/ghost-darwin-arm64 ./release/
-
-      - name: Generate Changelog
-        id: changelog
-        run: |
-          TAG=${GITHUB_REF_NAME}
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          {
-            echo "## What's New in ${TAG}"
-            echo ""
-            echo "### Ollama Auto-Detection (v1.4.0)"
-            echo "- Pre-flight Ollama check before every mission (no more cryptic connection errors)"
-            echo "- Auto-start Ollama if installed but not running"
-            echo "- Clear installation instructions if Ollama is missing"
-            echo "- Expanded Windows/Linux/macOS binary search paths"
-            echo "- Dashboard shows real-time Ollama startup status"
-            echo ""
-            echo "### Code Signing (v1.3.1)"
-            echo "- Windows binary signed with SHA256 code signing certificate"
-            echo "- Timestamped via DigiCert to ensure signature validity"
-            echo "- Proper version metadata embedded (Company, Product, Copyright)"
-            echo "- Windows 10/11 compatibility manifest with DPI awareness"
-            echo ""
-            echo "### UI Redesign (v1.2.0)"
-            echo "- Complete minimalist monochrome dark theme (Zinc palette)"
-            echo "- Inter + JetBrains Mono typography system"
-            echo "- Full i18n: English, Spanish, French, Chinese"
-            echo ""
-            echo "### Downloads"
-            echo "| Platform | File |"
-            echo "|----------|------|"
-            echo "| Windows | ghost-windows-amd64.exe (Signed) |"
-            echo "| Linux | ghost-linux-amd64 |"
-            echo "| macOS (Intel) | ghost-darwin-amd64 |"
-            echo "| macOS (Apple Silicon) | ghost-darwin-arm64 |"
-          } > ./CHANGELOG.md
-
-      - name: Create GitHub Release
+      - name: Upload Release Assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.changelog.outputs.tag }}
-          name: "GhostOperator ${{ steps.changelog.outputs.tag }}"
-          body_path: ./CHANGELOG.md
-          files: ./release/*
-          make_latest: true
+          files: |
+            GhostOperator.exe
+            checksums.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
