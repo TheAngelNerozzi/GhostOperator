@@ -1,9 +1,11 @@
 package main
 
-// Offline Supporter Pack: deterministic license keys, persistent state and
+// Offline Supporter Pack: machine-locked license keys, persistent state and
 // the skin registry. Pure stdlib — no network, no DLLs. A key is
-// GHOST-XXXX-YYYY where YYYY equals the first 4 uppercase hex characters of
-// SHA256("GHOSTOPERATOR_V2_SALT:" + XXXX); verification works fully offline.
+// GHOST-<MC>-<SIG> where MC is the PC's 4-hex machine code (SHA256 over the
+// Windows MachineGuid) and SIG equals the first 4 uppercase hex characters
+// of SHA256("GHOSTOPERATOR_V2_LOCK:" + MC); verification works fully offline
+// and a shared key unlocks nothing but the one machine it was generated for.
 //
 // Deliberately dependency-light: no encoding/json, strings, hex or filepath —
 // the helpers below are a few bytes of hand-rolled ASCII work so the exe
@@ -18,8 +20,8 @@ import (
 )
 
 const (
-	keySalt   = "GHOSTOPERATOR_V2_SALT:"
-	hexDigits = "0123456789ABCDEF"
+	keyLockSalt = "GHOSTOPERATOR_V2_LOCK:"
+	hexDigits   = "0123456789ABCDEF"
 )
 
 // demoMode comes from --supporter-demo: the creator can preview every skin
@@ -29,6 +31,7 @@ var demoMode bool
 type licenseState struct {
 	Unlocked bool
 	Skin     string
+	PC       string // machine code the pack was unlocked on
 }
 
 var license = licenseState{Skin: "classic"}
@@ -58,23 +61,33 @@ func currentSkin() skinDef {
 
 func packUnlocked() bool { return license.Unlocked || demoMode }
 
-// validateKey checks GHOST-XXXX-YYYY (any case): YYYY must equal the first 4
-// uppercase hex chars of SHA256(keySalt + XXXX). The canonical key is exactly
-// 15 ASCII bytes: "GHOST-" + XXXX + "-" + YYYY.
+// getMachineCode returns the 4-hex machine fingerprint (e.g. 8F3A): the first
+// four uppercase hex chars of SHA256 over the Windows MachineGuid (hostname
+// fallback). Supporter keys are locked to it, so a key pasted on X.com only
+// ever unlocks the one PC it was generated for.
+func getMachineCode() string {
+	return hexUpper4(sha256.Sum256([]byte(machineGUID())))
+}
+
+// validateKey checks GHOST-<MC>-<SIG> (any case): MC must equal this PC's
+// machine code and SIG must equal the first 4 uppercase hex chars of
+// SHA256(keyLockSalt + MC). The canonical key is exactly 15 ASCII bytes.
 func validateKey(key string) bool {
 	k := asciiUpper(asciiTrim(key))
 	if len(k) != 15 || !asciiHasPrefix(k, "GHOST") || k[5] != '-' || k[10] != '-' {
 		return false
 	}
-	sum := sha256.Sum256([]byte(keySalt + k[6:10]))
-	return k[11:15] == hexUpper4(sum)
+	if k[6:10] != getMachineCode() { // another PC's key: worthless here
+		return false
+	}
+	return k == deriveKey(k[6:10])
 }
 
-// deriveKey returns the valid key for a given XXXX (mirrors the website
-// verifier and the key generator).
-func deriveKey(xxxx string) string {
-	x := asciiUpper(asciiTrim(xxxx))
-	sum := sha256.Sum256([]byte(keySalt + x))
+// deriveKey returns the machine-locked key for a 4-hex machine code (mirrors
+// the website verifier): GHOST-<MC>-<SIG>, SIG = first4(SHA256(salt + MC)).
+func deriveKey(mc string) string {
+	x := asciiUpper(asciiTrim(mc))
+	sum := sha256.Sum256([]byte(keyLockSalt + x))
 	return "GHOST-" + x + "-" + hexUpper4(sum)
 }
 
@@ -116,9 +129,15 @@ func asciiHasPrefix(s, prefix string) bool {
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
 }
 
+// statePathOverride redirects state.json in tests (t.TempDir); empty in prod.
+var statePathOverride string
+
 // statePath resolves %APPDATA%\GhostOperator\state.json (os.UserConfigDir is
 // %AppData% on Windows).
 func statePath() (string, error) {
+	if statePathOverride != "" {
+		return statePathOverride, nil
+	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -128,7 +147,8 @@ func statePath() (string, error) {
 }
 
 // loadLicense restores the persisted unlock state and selected skin. The
-// state file is written by saveLicense below: {"unlocked":true,"skin":"…"}.
+// state file is written by saveLicense below:
+// {"unlocked":true,"skin":"…","pc":"8F3A"}.
 func loadLicense() {
 	p, err := statePath()
 	if err != nil {
@@ -147,6 +167,17 @@ func loadLicense() {
 			license.Skin = string(rest[:j])
 		}
 	}
+	if i := bytes.Index(data, []byte(`"pc":"`)); i >= 0 {
+		rest := data[i+6:]
+		if j := bytes.IndexByte(rest, '"'); j > 0 {
+			license.PC = string(rest[:j])
+		}
+	}
+	if license.Unlocked && license.PC != getMachineCode() {
+		// Machine binding: a state.json copied from another PC (or a legacy
+		// pre-lock file without a pc field) must not unlock this machine.
+		license.Unlocked = false
+	}
 }
 
 // saveLicense persists the state with owner-only permissions (0600).
@@ -159,7 +190,7 @@ func saveLicense() error {
 		return err
 	}
 	data := []byte(`{"unlocked":` + strconv.FormatBool(license.Unlocked) +
-		`,"skin":"` + license.Skin + `"}` + "\n")
+		`,"skin":"` + license.Skin + `","pc":"` + license.PC + `"}` + "\n")
 	return os.WriteFile(p, data, 0o600)
 }
 
@@ -174,9 +205,10 @@ func dirName(p string) string {
 	return p
 }
 
-// unlockPack flips the pack on and persists it.
+// unlockPack flips the pack on, binds it to this PC and persists it.
 func unlockPack() error {
 	license.Unlocked = true
+	license.PC = getMachineCode() // the pack does not travel with the file
 	return saveLicense()
 }
 

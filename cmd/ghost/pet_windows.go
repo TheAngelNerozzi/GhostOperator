@@ -14,12 +14,14 @@ import (
 	"image"
 	"image/png"
 	"math"
+	"os"
 	"runtime"
 	"syscall"
 	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 //go:embed ghost.png
@@ -511,17 +513,21 @@ func lockedPrompt(what string) {
 		what+" is part of the Supporter Pack ($7).\n\nCopy your key at ghostoperator.vercel.app/#supporter, then click 'Unlock Supporter Pack ($7) 🔑' in the ghost's menu.")
 }
 
-// tryClipboardUnlock validates a GHOST-XXXX-YYYY key pasted to the clipboard;
-// without one it opens the site so the user can grab a key first.
+// tryClipboardUnlock validates a machine-locked GHOST-<MC>-<SIG> key pasted
+// to the clipboard. Without one it copies this PC's Machine ID (PC-8F3A),
+// explains the flow and opens the website with the code pre-filled (?pc=8F3A),
+// so the buyer is two clicks from a personal key after paying.
 func tryClipboardUnlock() {
 	if key := readClipboard(); validateKey(key) {
 		_ = unlockPack()
 		msgBox("GhostOperator", "Supporter Pack Unlocked! All Skins & Heart Trick enabled.")
 		return
 	}
-	openSupporterSite()
+	mc := getMachineCode()
+	writeClipboard("PC-" + mc)
 	msgBox("GhostOperator",
-		"No valid key found in your clipboard.\n\nGet your $7 Supporter key at ghostoperator.vercel.app/#supporter, copy it, then click 'Unlock Supporter Pack ($7) 🔑' again.")
+		"Your Machine ID (PC-"+mc+") has been copied! Paste it on the website after your Solana payment to get your personal unlock key.")
+	openSupporterSite(mc)
 }
 
 // msgBox shows a topmost info dialog (our window never takes focus).
@@ -541,12 +547,27 @@ func cliNotify(ok bool, text string) {
 	msgBox("🔒 GhostOperator — Unlock Failed", text)
 }
 
-// openSupporterSite launches the #supporter section in the default browser.
-func openSupporterSite() {
+// openSupporterSite launches the #supporter section with this PC's machine
+// code pre-filled (?pc=8F3A after the hash), so the key generator locks to it.
+func openSupporterSite(mc string) {
 	shell32.NewProc("ShellExecuteW").Call(0,
 		uintptr(unsafe.Pointer(utf16("open"))),
-		uintptr(unsafe.Pointer(utf16("https://ghostoperator.vercel.app/#supporter"))),
+		uintptr(unsafe.Pointer(utf16("https://ghostoperator.vercel.app/#supporter?pc="+mc))),
 		0, 0, 1 /*SW_SHOWNORMAL*/)
+}
+
+// machineGUID returns the stable per-machine fingerprint: the Windows
+// install's MachineGuid (HKLM\SOFTWARE\Microsoft\Cryptography), falling back
+// to the hostname when the registry read fails. getMachineCode hashes it.
+func machineGUID() string {
+	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Cryptography`, registry.QUERY_VALUE); err == nil {
+		defer k.Close()
+		if v, _, err := k.GetStringValue("MachineGuid"); err == nil && v != "" {
+			return v
+		}
+	}
+	h, _ := os.Hostname()
+	return h
 }
 
 // readClipboard returns CF_UNICODETEXT clipboard contents ("" on failure).
@@ -587,6 +608,44 @@ func readClipboard() string {
 		}
 	}
 	return windows.UTF16ToString(buf)
+}
+
+// writeClipboard puts CF_UNICODETEXT on the clipboard (the Machine ID handoff).
+func writeClipboard(s string) {
+	opened := false
+	for i := 0; i < 10 && !opened; i++ { // the clipboard may be briefly locked
+		if r, _, _ := user32.NewProc("OpenClipboard").Call(hwnd); r != 0 {
+			opened = true
+		} else {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if !opened {
+		return
+	}
+	defer user32.NewProc("CloseClipboard").Call()
+	u16, err := windows.UTF16FromString(s)
+	if err != nil {
+		return
+	}
+	h, _, _ := kernel32.NewProc("GlobalAlloc").Call(2 /*GMEM_MOVEABLE*/, uintptr(len(u16)*2))
+	if h == 0 {
+		return
+	}
+	lock, _, _ := syscall.Syscall(kernel32.NewProc("GlobalLock").Addr(), 1, h, 0, 0)
+	if lock == 0 {
+		kernel32.NewProc("GlobalFree").Call(h)
+		return
+	}
+	// RtlMoveMemory copy keeps the UTF-16 blob vet-clean (no rule-6 roundtrips).
+	syscall.Syscall6(kernel32.NewProc("RtlMoveMemory").Addr(), 3,
+		lock, uintptr(unsafe.Pointer(&u16[0])), uintptr(len(u16)*2), 0, 0, 0)
+	syscall.Syscall(kernel32.NewProc("GlobalUnlock").Addr(), 1, h, 0, 0)
+	user32.NewProc("EmptyClipboard").Call()
+	// SetClipboardData takes ownership of h on success; it stays ours on failure.
+	if r, _, _ := user32.NewProc("SetClipboardData").Call(13 /*CF_UNICODETEXT*/, h); r == 0 {
+		kernel32.NewProc("GlobalFree").Call(h)
+	}
 }
 
 func utf16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
