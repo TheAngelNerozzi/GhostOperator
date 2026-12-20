@@ -25,6 +25,7 @@ GhostOperator is a highly optimized, fully open-source autonomous agent designed
 - 🎯 **Grid Vision System™**: Alphanumeric coordinate mapping for sub-pixel precision and native smart actions (`DOUBLE_CLICK`, `CLICK`, `TYPE`).
 - 🌗 **Ghost Mode UI**: A gorgeous minimalist monochrome HTTP dashboard featuring light/dark mode toggles and real-time hardware telemetry feedback (127.0.0.1:7474).
 - 🖱️ **Organic "Ghost Glide" Simulation**: Moves the mouse with human-like cubic deceleration, achieving realistic UI interactions that gracefully bypass robotic detectors.
+- ⚡ **Zero-AI Mode (Pure Go CORDIC Engine)**: Deterministic actions with **no Ollama required** — `ghost act` / `ghost run --no-ai` on the CLI and a Quick Action Bar + Live Grid Preview directly in the dashboard (`POST /api/act`, `GET /api/grid-preview`), with speed profiles **Fast ~48ms / Normal ~96ms / Stealth ~200ms**.
 
 ## 🏗 Architecture Focus
 
@@ -179,6 +180,53 @@ For **Cursor** / **Windsurf**, add the same command shape to `mcp.json`:
 Protocol guarantees:
 - When `--mcp` is passed, all banners/logs are routed to **stderr** and JSON-RPC responses own **stdout**, so the protocol stream is never corrupted.
 - If Ollama is unreachable, `visual_inspect_and_act` degrades gracefully: it returns grid diagnostics in **Simulation / Fallback mode** and never synthesizes input.
+
+---
+
+## ⚡ Zero-AI Mode — Deterministic CORDIC Engine (No Ollama Required)
+
+Everything in this section runs on **pure Grid Vision math + the CORDIC cubic Bézier executor**. The local VLM is never contacted: actions are deterministic, repeatable and work on machines with no LLM installed.
+
+### CLI: one-shot actions
+
+```bash
+# Click a Grid Vision cell with the stealth profile (~200ms glide)
+ghost act --cell J14 --action click --profile stealth
+
+# Raw pixel target, fast profile (~48ms glide)
+ghost act --xy "960,540" --action double_click --profile fast
+
+# Type text (Unicode) without any AI
+ghost act --cell B4 --action type --text "hello world"
+```
+
+### CLI: deterministic workflows
+
+```yaml
+# workflow.yaml — minimal Zero-AI workflow subset
+- cell: J14
+  action: click
+  profile: stealth
+- xy: "500, 300"
+  action: type
+  text: mission online
+  profile: fast
+```
+
+```bash
+ghost run workflow.yaml --no-ai
+```
+
+`--no-ai` is required so scripts never silently depend on Ollama. Speed profiles: `fast` (~48ms), `normal` (~96ms, default), `stealth` (~200ms). Every glide checks the emergency-stop flag between CORDIC waypoints.
+
+### Dashboard: Quick Action Bar & Live Grid Preview
+
+The embedded console at `127.0.0.1:7474` gained a flagship upgrade:
+
+- **Mode Indicator Pill** in the header: `🟢 VLM + CORDIC Mode`, `⚡ Zero-AI Pure Math Mode` or `🟡 Simulation / Fallback Mode` (driven by `/api/health`), with a 1-click Ollama setup guide modal when offline.
+- **Zero-AI Quick Action Bar**: pick a grid cell (`J14`) or `X,Y` pixels, an action (`Click` / `Double-Click` / `Type`), a speed profile and hit **Execute Ghost Glide** — backed by `POST /api/act`, protected by the same double-submit cookie CSRF middleware as every other POST endpoint.
+- **Live Screen Grid Viewer**: `GET /api/grid-preview` renders the current screen with the alphanumeric `A1..Z50` overlay inside the dashboard; click any cell on the frame to fill the target automatically. On headless machines it returns a clean diagnostic frame instead of failing.
+- **Enhanced Mission Terminal**: color-coded timestamps, `ms`/`µs` latency badges, Clear Logs and one-click **Copy MCP Config**.
 
 ---
 

@@ -104,6 +104,14 @@ func csrfMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// writeJSON encodes v as JSON and sets the Content-Type header.
+func writeJSON(w http.ResponseWriter, v interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		fmt.Printf("Warning: JSON encode error: %v\n", err)
+	}
+}
+
 // NewHandler builds the complete dashboard HTTP handler (routes + embedded
 // assets). It is exported so it can be exercised by tests without binding a
 // port or opening a browser.
@@ -114,14 +122,6 @@ func NewHandler(version string, cfg *config.AppConfig, m machine.Machine, onStar
 	var cfgMu sync.RWMutex
 
 	var lastMetrics core.PulseMetrics
-
-	// writeJSON is a helper that encodes JSON and sets the Content-Type header.
-	writeJSON := func(w http.ResponseWriter, v interface{}) {
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(v); err != nil {
-			fmt.Printf("Warning: JSON encode error: %v\n", err)
-		}
-	}
 
 	// Serve the main dashboard page
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -399,6 +399,11 @@ func NewHandler(version string, cfg *config.AppConfig, m machine.Machine, onStar
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"status": "resumed"})
 	}))
+
+	// ── Zero-AI Deterministic Endpoints (CORDIC / Ghost Glide) ──
+	// POST /api/act and GET /api/grid-preview: pure Grid Vision math + the
+	// CORDIC cubic Bezier executor, no Ollama involved.
+	registerActEndpoints(mux, cfg, &cfgMu, m)
 
 	return mux
 }

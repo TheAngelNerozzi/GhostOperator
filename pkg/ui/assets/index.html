@@ -25,6 +25,22 @@
   <button class="modal-btn" onclick="continuar()" data-i18n="modal_btn">Continue Mission</button>
 </div>
 
+<!-- Ollama Setup Modal (1-click guide, opened from the mode pill) -->
+<div id="setup-modal" onclick="if(event.target===this)closeSetupModal()">
+  <div class="setup-card">
+    <div class="setup-title" data-i18n="setup_title">Enable Full AI Vision</div>
+    <div class="setup-desc" data-i18n="setup_desc">GhostOperator is fully usable right now in Zero-AI mode. Attach a local Ollama vision model to unlock natural-language missions with PhantomPulse™.</div>
+    <ol>
+      <li><span class="step-num">1</span><span data-i18n="setup_step1">Install Ollama (free, runs 100% locally): <a class="setup-link" href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a></span></li>
+      <li><span class="step-num">2</span><span><span data-i18n="setup_step2">Pull the vision model:</span>
+        <span class="setup-cmd" onclick="copyText('ollama pull moondream')"><span>ollama pull moondream</span><span>&#128203;</span></span>
+      </span></li>
+      <li><span class="step-num">3</span><span data-i18n="setup_step3">Ollama is detected automatically within seconds — no restart needed.</span></li>
+    </ol>
+    <button class="setup-close" onclick="closeSetupModal()" data-i18n="btn_close">Close</button>
+  </div>
+</div>
+
 <!-- Header -->
 <header>
   <div class="header-left">
@@ -37,6 +53,10 @@
       <option value="fr">Francais</option>
       <option value="zh">中文</option>
     </select>
+    <button class="mode-pill" id="mode-pill" onclick="onModePillClick()" title="Engine mode">
+      <span class="pill-dot"></span>
+      <span class="pill-text" id="mode-pill-text">...</span>
+    </button>
     <div class="health-badge">
       <div class="health-dot" id="health-dot"></div>
       <span id="health-text" data-i18n="ai_checking">Checking AI...</span>
@@ -120,6 +140,60 @@
   </aside>
 
   <div class="console">
+    <!-- Mission Terminal Toolbar -->
+    <div class="terminal-toolbar">
+      <div class="terminal-title" data-i18n="sec_terminal">Mission Terminal</div>
+      <div class="terminal-actions">
+        <button class="tool-btn tool-cyan" onclick="toggleGridPanel()" id="grid-toggle-btn" data-i18n="btn_grid">Screen Grid</button>
+        <button class="tool-btn" onclick="clearLogs()" data-i18n="btn_clear">Clear Logs</button>
+        <button class="tool-btn tool-amber" onclick="copyMCPConfig(this)" data-i18n="btn_copy_mcp">Copy MCP Config</button>
+      </div>
+    </div>
+
+    <!-- Zero-AI Quick Deterministic Action Bar -->
+    <div class="ghost-bar" id="ghost-bar">
+      <div class="qa-group qa-cell">
+        <span class="qa-label" data-i18n="qa_cell">Cell / X,Y</span>
+        <input type="text" id="act-cell" placeholder="J14 or 960,540" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="qa-group qa-action">
+        <span class="qa-label" data-i18n="qa_action">Action</span>
+        <select id="act-action" onchange="onActActionChange()">
+          <option value="click">Click</option>
+          <option value="double_click">Double-Click</option>
+          <option value="type">Type</option>
+        </select>
+      </div>
+      <div class="qa-group qa-text" id="qa-text-group" style="display:none">
+        <span class="qa-label" data-i18n="qa_text">Text</span>
+        <input type="text" id="act-text" placeholder="hello world" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="qa-group qa-profile">
+        <span class="qa-label" data-i18n="qa_profile">Speed Profile</span>
+        <select id="act-profile">
+          <option value="fast">Fast · 48ms</option>
+          <option value="normal" selected>Normal · 96ms</option>
+          <option value="stealth">Stealth · 200ms</option>
+        </select>
+      </div>
+      <button class="act-btn" id="act-exec" onclick="executeAct()" data-i18n="qa_exec">Execute Ghost Glide</button>
+      <span class="qa-hint" data-i18n="qa_hint">⚡ Zero-AI deterministic CORDIC Bezier — no Ollama required. Tip: open Screen Grid and click a cell to fill the target.</span>
+    </div>
+
+    <!-- Live Screen Grid Overlay Viewer -->
+    <div id="grid-panel">
+      <div id="grid-img-wrap">
+        <img id="grid-img" alt="Screen grid preview" draggable="false">
+      </div>
+      <div class="grid-side">
+        <div class="grid-status"><span data-i18n="grid_mode">Mode</span>: <b id="grid-mode">—</b></div>
+        <div class="grid-status"><span data-i18n="grid_density_lbl">Grid</span>: <b id="grid-density-lbl">—</b></div>
+        <div class="picked-cell" id="picked-cell"></div>
+        <div class="grid-hint" data-i18n="grid_hint">Click anywhere on the frame to pick that Grid Vision cell (e.g. J14). The cell fills the quick action target automatically.</div>
+        <button class="tool-btn tool-cyan" onclick="loadGridPreview()" data-i18n="btn_refresh">Refresh Screen Grid</button>
+      </div>
+    </div>
+
     <div id="log">
       <div class="sys">Ghost Operator v{{VERSION}}</div>
       <div class="sys" data-i18n="msg_ready">Ready. Awaiting instructions...</div>
