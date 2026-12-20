@@ -27,20 +27,26 @@ var ghostPNG []byte
 
 // Win32 constants (MSDN canonical values; one-shot flags are inlined at call sites).
 const (
-	WS_EX_LAYERED              = 0x00080000
-	WS_EX_TOPMOST              = 0x00000008
-	WS_EX_TOOLWINDOW           = 0x00000080
-	WS_EX_NOACTIVATE           = 0x08000000
-	WM_TIMER                   = 0x0113
-	HWND_TOPMOST               = ^uintptr(0) // -1
-	SWP_NOSIZE, SWP_NOACTIVATE = 0x0001, 0x0010
-	trickFig8, trickHeart      = 1, 2 // cursor trick ids
-	menuUnlock, menuExit       = 3, 4
-	menuSkinBase               = 100 // skins[i] uses menu id menuSkinBase+i
-	MF_GRAYED, MF_CHECKED      = 0x1, 0x8
-	MF_POPUP, MF_SEPARATOR     = 0x10, 0x800
-	timerIDFrame               = 1
-	spriteW, spriteH           = 96, 96
+	WS_EX_LAYERED                  = 0x00080000
+	WS_EX_TOPMOST                  = 0x00000008
+	WS_EX_TOOLWINDOW               = 0x00000080
+	WS_EX_NOACTIVATE               = 0x08000000
+	WM_TIMER, WM_HOTKEY            = 0x0113, 0x0312
+	MOD_ALT, MOD_CONTROL           = 0x0001, 0x0002
+	WM_LBUTTONUP, WM_RBUTTONUP     = 0x0202, 0x0205 // ghost + tray mouse msgs
+	HWND_TOPMOST                   = ^uintptr(0)    // -1
+	SWP_NOSIZE, SWP_NOACTIVATE     = 0x0001, 0x0010
+	trickFig8, trickHeart          = 1, 2 // cursor trick ids
+	menuUnlock, menuExit           = 3, 4
+	menuSkinBase                   = 100 // skins[i] uses menu id menuSkinBase+i
+	MF_GRAYED, MF_CHECKED          = 0x1, 0x8
+	MF_POPUP, MF_SEPARATOR         = 0x10, 0x800
+	trayUID, trayCallback          = 1, 0x8001 // WM_APP+1: tray clicks land in wndProc
+	hotkeyID                       = 1
+	NIM_ADD, NIM_DEL               = 0, 2
+	NIF_MESSAGE, NIF_ICON, NIF_TIP = 0x1, 0x2, 0x4
+	timerIDFrame                   = 1
+	spriteW, spriteH               = 96, 96
 )
 
 // Procs hit every frame stay cached; one-shot calls use inline NewProc.
@@ -48,6 +54,7 @@ var (
 	user32   = windows.NewLazySystemDLL("user32.dll")
 	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+	shell32  = windows.NewLazySystemDLL("shell32.dll")
 
 	procDefWindowProcW      = user32.NewProc("DefWindowProcW")
 	procGetMessageW         = user32.NewProc("GetMessageW")
@@ -79,6 +86,24 @@ type bitmapInfoHeader struct {
 	Compression, SizeImage       uint32
 	XPelsPerMeter, YPelsPerMeter int32
 	ClrUsed, ClrImportant        uint32
+}
+
+// notifyIconDataW mirrors NOTIFYICONDATAW exactly (984B on x64): only the head
+// fields are ever set — the tail keeps CbSize honest, and Shell_NotifyIconW
+// matches tray entries by HWnd+UID.
+type notifyIconDataW struct {
+	CbSize                        uint32
+	HWnd                          uintptr
+	UID, UFlags, UCallbackMessage uint32
+	HIcon                         uintptr
+	SzTip                         [128]uint16
+	UState, UStateMask            uint32
+	SzInfo                        [256]uint16
+	UVersion                      uint32
+	SzInfoTitle                   [64]uint16
+	DWInfoFlags                   uint32
+	GuidItem                      [16]byte
+	HBalloonIcon                  uintptr
 }
 
 var (
@@ -151,6 +176,13 @@ func run() error {
 
 	uploadSprite() // initial upload so the ghost is visible from tick one
 	user32.NewProc("ShowWindow").Call(hwnd, 4 /*SW_SHOWNOACTIVATE*/)
+
+	// The ghost floats 88px above the cursor and glides away from it, so
+	// clicking the pet itself is a chase. Two effortless menu anchors:
+	// a system-wide hotkey (best effort — another app may own Ctrl+Alt+G)
+	// and the tray icon next to the clock; both open showMenu at the cursor.
+	user32.NewProc("RegisterHotKey").Call(hwnd, hotkeyID, MOD_CONTROL|MOD_ALT, 0x47 /*VK_G*/)
+	addTrayIcon()
 
 	// The 60 FPS heartbeat: WM_TIMER every ~16ms wakes the blocking pump.
 	bobStart = time.Now()
@@ -321,12 +353,25 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 	case WM_TIMER: // our only timer (id 1): the 60 FPS frame tick
 		frameTick()
 		return 0
-	case 0x0205: // WM_RBUTTONUP
+	case WM_RBUTTONUP: // right-click on the ghost itself
 		showMenu(h)
+		return 0
+	case WM_HOTKEY: // Ctrl+Alt+G: menu right at the cursor, no chasing
+		if uint32(wp) == hotkeyID {
+			showMenu(h)
+		}
+		return 0
+	case trayCallback: // tray icon click: wParam = uid, lParam = mouse msg
+		switch uint32(lp) {
+		case WM_LBUTTONUP, WM_RBUTTONUP:
+			showMenu(h)
+		}
 		return 0
 	case 0x000F: // WM_PAINT: layered windows refresh via UpdateLayeredWindow
 		return 0
-	case 0x0002: // WM_DESTROY
+	case 0x0002: // WM_DESTROY: strip tray + hotkey, then quit
+		removeTrayIcon()
+		user32.NewProc("UnregisterHotKey").Call(h, hotkeyID)
 		user32.NewProc("PostQuitMessage").Call(0)
 		return 0
 	}
@@ -395,6 +440,31 @@ func showMenu(h uintptr) {
 	}
 }
 
+// addTrayIcon pins a small ghost next to the clock — the always-there menu
+// anchor. The embedded PNG becomes an HICON via CreateIconFromResourceEx
+// (Vista+ GDI accepts PNG icon blobs); clicks come back as trayCallback.
+func addTrayIcon() {
+	sz, _, _ := procGetSystemMetrics.Call(49) // SM_CXSMICON (square icon)
+	icon, _, _ := user32.NewProc("CreateIconFromResourceEx").Call(
+		uintptr(unsafe.Pointer(&ghostPNG[0])), uintptr(len(ghostPNG)), 1, /*fIcon*/
+		0x00030000, sz, sz, 0 /*LR_DEFAULTCOLOR*/)
+	if icon == 0 { // old GDI or bad PNG: a stock icon keeps the tray alive
+		icon, _, _ = user32.NewProc("LoadIconW").Call(0, 32512 /*IDI_APPLICATION*/)
+	}
+	tip, _ := windows.UTF16FromString("GhostOperator — Press Ctrl+Alt+G or Right-Click")
+	nid := notifyIconDataW{CbSize: uint32(unsafe.Sizeof(notifyIconDataW{})), HWnd: hwnd,
+		UID: trayUID, UFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
+		UCallbackMessage: trayCallback, HIcon: icon}
+	copy(nid.SzTip[:], tip)
+	shell32.NewProc("Shell_NotifyIconW").Call(NIM_ADD, uintptr(unsafe.Pointer(&nid)))
+}
+
+// removeTrayIcon deletes the tray entry on exit (HWnd+UID match is enough).
+func removeTrayIcon() {
+	nid := notifyIconDataW{CbSize: uint32(unsafe.Sizeof(notifyIconDataW{})), HWnd: hwnd, UID: trayUID}
+	shell32.NewProc("Shell_NotifyIconW").Call(NIM_DEL, uintptr(unsafe.Pointer(&nid)))
+}
+
 // selectSkin switches the sprite skin (locked skins prompt for the pack).
 func selectSkin(s skinDef) {
 	if s.supporter && !packUnlocked() {
@@ -439,7 +509,7 @@ func msgBox(title, text string) {
 
 // openSupporterSite launches the #supporter section in the default browser.
 func openSupporterSite() {
-	windows.NewLazySystemDLL("shell32.dll").NewProc("ShellExecuteW").Call(0,
+	shell32.NewProc("ShellExecuteW").Call(0,
 		uintptr(unsafe.Pointer(utf16("open"))),
 		uintptr(unsafe.Pointer(utf16("https://ghostoperator.vercel.app/#supporter"))),
 		0, 0, 1 /*SW_SHOWNORMAL*/)
