@@ -27,8 +27,8 @@ Desktop.ini
 *.swo
 
 # Project specific
-ghost.exe
-ghost
+/ghost.exe
+/ghost
 checksums.txt
 release-bins/
 build/
