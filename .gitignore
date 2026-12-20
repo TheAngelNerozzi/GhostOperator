@@ -34,6 +34,9 @@ release-bins/
 build/
 tmp/
 
+# Release engineering output (cross-compiled binaries + checksums)
+/dist/
+
 # Windows resource objects (the explicitly tracked ones under resources/ and
 # cmd/ghost/ remain versioned; new, untracked .syso artifacts are ignored)
 *.syso
