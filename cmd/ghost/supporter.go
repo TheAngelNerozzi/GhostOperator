@@ -180,6 +180,22 @@ func unlockPack() error {
 	return saveLicense()
 }
 
+// cliUnlock implements `GhostOperator.exe --unlock GHOST-XXXX-YYYY`: the same
+// offline validation as the clipboard path, persisted straight to state.json —
+// one-second Supporter activation from PowerShell or Win+R.
+func cliUnlock(key string) {
+	if !validateKey(key) {
+		cliNotify(false, "Invalid key: "+asciiUpper(asciiTrim(key))+
+			"\n\nKeys look like GHOST-XXXX-YYYY. Get yours at ghostoperator.vercel.app/#supporter, then run:\n\n  GhostOperator.exe --unlock GHOST-XXXX-YYYY")
+		return
+	}
+	if err := unlockPack(); err != nil {
+		cliNotify(false, "Unlock failed: "+err.Error())
+		return
+	}
+	cliNotify(true, "👻 Supporter Pack Unlocked!\n\nAll Skins & the Heart Trick are enabled — right-click the ghost (or press Ctrl+Alt+G / use the tray icon) and enjoy.")
+}
+
 // setSkin persists the selected skin id.
 func setSkin(id string) error {
 	license.Skin = id

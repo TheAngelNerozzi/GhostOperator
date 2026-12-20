@@ -381,7 +381,21 @@ func wndProc(h, m, wp, lp uintptr) uintptr {
 
 // showMenu is the whole UI: skins, cursor tricks, Supporter Pack, exit.
 func showMenu(h uintptr) {
-	user32.NewProc("SetForegroundWindow").Call(h) // so the menu dismisses cleanly
+	// A WS_EX_NOACTIVATE window never owns the foreground, and TrackPopupMenu
+	// cancels instantly unless the menu's thread is foreground-ready (Win10/11).
+	// Canonical tray-menu dance (MSDN KB135788): attach our input queue to the
+	// current foreground thread, take the foreground ourselves, track the menu,
+	// detach again, and post WM_NULL to unwind the menu loop.
+	var foreThread uintptr
+	if fore, _, _ := user32.NewProc("GetForegroundWindow").Call(); fore != 0 {
+		foreThread, _, _ = user32.NewProc("GetWindowThreadProcessId").Call(fore, 0)
+	}
+	cur, _, _ := kernel32.NewProc("GetCurrentThreadId").Call()
+	attached := foreThread != 0 && foreThread != cur
+	if attached {
+		user32.NewProc("AttachThreadInput").Call(cur, foreThread, 1)
+	}
+	user32.NewProc("SetForegroundWindow").Call(h) // so the menu opens and dismisses cleanly
 	menu, _, _ := user32.NewProc("CreatePopupMenu").Call()
 	if menu == 0 {
 		return
@@ -420,8 +434,18 @@ func showMenu(h uintptr) {
 	user32.NewProc("AppendMenuW").Call(menu, 0 /*MF_STRING*/, menuExit, uintptr(unsafe.Pointer(utf16("Exit GhostOperator"))))
 
 	x, y, _ := cursorPos()
-	cmd, _, _ := user32.NewProc("TrackPopupMenuEx").Call(h, 0x0100|0x0002|0x0080 /*RETURNCMD|RIGHTBUTTON|NONOTIFY*/, uintptr(int32(x)), uintptr(int32(y)), h, 0)
-	user32.NewProc("PostMessageW").Call(h, 0 /*WM_NULL*/, 0, 0) // unwind the menu loop on a NOACTIVATE window
+	// Classic TrackPopupMenu — far more reliable than the Ex variant across
+	// Windows 10/11 NOACTIVATE windows. LEFTALIGN|BOTTOMALIGN|RIGHTBUTTON pins
+	// the menu to the cursor (bottom-aligned: it opens above the pointer, so
+	// the screen/taskbar edge never clips it); RETURNCMD keeps the selection
+	// handling inline below instead of a WM_COMMAND round-trip.
+	cmd, _, _ := user32.NewProc("TrackPopupMenu").Call(menu,
+		0x0000|0x0020|0x0002|0x0100, /*LEFTALIGN|BOTTOMALIGN|RIGHTBUTTON|RETURNCMD*/
+		uintptr(int32(x)), uintptr(int32(y)), 0, h, 0)
+	user32.NewProc("PostMessageW").Call(h, 0 /*WM_NULL*/, 0, 0) // MSDN-mandated unwind after tray/hotkey menus
+	if attached {
+		user32.NewProc("AttachThreadInput").Call(cur, foreThread, 0)
+	}
 	switch {
 	case cmd >= menuSkinBase && cmd < menuSkinBase+uintptr(len(skins)):
 		selectSkin(skins[cmd-menuSkinBase])
@@ -505,6 +529,16 @@ func msgBox(title, text string) {
 	user32.NewProc("MessageBoxW").Call(0,
 		uintptr(unsafe.Pointer(utf16(text))), uintptr(unsafe.Pointer(utf16(title))),
 		0x40|0x10000|0x40000 /*MB_ICONINFORMATION|MB_SETFOREGROUND|MB_TOPMOST*/)
+}
+
+// cliNotify reports --unlock results: the windowsgui exe has no attached
+// console, so CLI feedback is a message box (topmost, like every dialog here).
+func cliNotify(ok bool, text string) {
+	if ok {
+		msgBox("GhostOperator", text)
+		return
+	}
+	msgBox("🔒 GhostOperator — Unlock Failed", text)
 }
 
 // openSupporterSite launches the #supporter section in the default browser.
