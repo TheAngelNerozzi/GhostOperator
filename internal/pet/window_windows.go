@@ -9,10 +9,23 @@ package pet
 //     (WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)
 //   - a 96x96 32-bit ARGB top-down DIB section (gdi32) refreshed every
 //     frame with UpdateLayeredWindow (user32)
-//   - a 60 FPS game loop driven by MsgWaitForMultipleObjectsEx so the
-//     message pump and the simulation share one locked OS thread
+//   - a 60 FPS game loop driven by a Win32 SetTimer: WM_TIMER fires inside
+//     the GetMessage pump on the locked UI thread, so the pump can never
+//     block the simulation and the simulation can never starve the pump
 //   - GetCursorPos / SetCursorPos for the chase and the cursor-thief trick
 //   - a right-click CreatePopupMenu context menu
+//
+// Threading contract — HWNDs have strict thread affinity: if the Go
+// scheduler migrates the window-owning goroutine across OS threads,
+// SetWindowPos and UpdateLayeredWindow silently fail to move the window.
+//
+//  1. Run() locks its OS thread before the first user32 call and holds it
+//     for the lifetime of the message loop.
+//  2. SetTimer(hwnd, 1, 16, 0) schedules the frame tick; WM_TIMER is
+//     dispatched by the GetMessage loop, so GetCursorPos, the physics step,
+//     the DIB render, UpdateLayeredWindow and SetWindowPos all run
+//     synchronously inside wndProc on the window-owning thread.
+//  3. No other goroutine ever touches the window.
 
 import (
 	"errors"
@@ -32,32 +45,35 @@ var (
 	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 
-	procRegisterClassExW      = user32.NewProc("RegisterClassExW")
-	procCreateWindowExW       = user32.NewProc("CreateWindowExW")
-	procDefWindowProcW        = user32.NewProc("DefWindowProcW")
-	procPeekMessageW          = user32.NewProc("PeekMessageW")
-	procTranslateMessage      = user32.NewProc("TranslateMessage")
-	procDispatchMessageW      = user32.NewProc("DispatchMessageW")
-	procPostQuitMessage       = user32.NewProc("PostQuitMessage")
-	procDestroyWindow         = user32.NewProc("DestroyWindow")
-	procShowWindow            = user32.NewProc("ShowWindow")
-	procSetWindowPos          = user32.NewProc("SetWindowPos")
-	procGetCursorPos          = user32.NewProc("GetCursorPos")
-	procSetCursorPos          = user32.NewProc("SetCursorPos")
-	procSetCapture            = user32.NewProc("SetCapture")
-	procReleaseCapture        = user32.NewProc("ReleaseCapture")
-	procSystemParametersInfoW = user32.NewProc("SystemParametersInfoW")
-	procGetSystemMetrics      = user32.NewProc("GetSystemMetrics")
-	procLoadCursorW           = user32.NewProc("LoadCursorW")
-	procGetDC                 = user32.NewProc("GetDC")
-	procReleaseDC             = user32.NewProc("ReleaseDC")
-	procUpdateLayeredWindow   = user32.NewProc("UpdateLayeredWindow")
-	procMsgWaitForMultiple    = user32.NewProc("MsgWaitForMultipleObjectsEx")
-	procCreatePopupMenu       = user32.NewProc("CreatePopupMenu")
-	procAppendMenuW           = user32.NewProc("AppendMenuW")
-	procTrackPopupMenuEx      = user32.NewProc("TrackPopupMenuEx")
-	procDestroyMenu           = user32.NewProc("DestroyMenu")
-	procSetForegroundWindow   = user32.NewProc("SetForegroundWindow")
+	procRegisterClassExW              = user32.NewProc("RegisterClassExW")
+	procCreateWindowExW               = user32.NewProc("CreateWindowExW")
+	procDefWindowProcW                = user32.NewProc("DefWindowProcW")
+	procGetMessageW                   = user32.NewProc("GetMessageW")
+	procTranslateMessage              = user32.NewProc("TranslateMessage")
+	procDispatchMessageW              = user32.NewProc("DispatchMessageW")
+	procPostQuitMessage               = user32.NewProc("PostQuitMessage")
+	procDestroyWindow                 = user32.NewProc("DestroyWindow")
+	procShowWindow                    = user32.NewProc("ShowWindow")
+	procSetTimer                      = user32.NewProc("SetTimer")
+	procKillTimer                     = user32.NewProc("KillTimer")
+	procSetWindowPos                  = user32.NewProc("SetWindowPos")
+	procGetCursorPos                  = user32.NewProc("GetCursorPos")
+	procSetCursorPos                  = user32.NewProc("SetCursorPos")
+	procSetCapture                    = user32.NewProc("SetCapture")
+	procReleaseCapture                = user32.NewProc("ReleaseCapture")
+	procSystemParametersInfoW         = user32.NewProc("SystemParametersInfoW")
+	procGetSystemMetrics              = user32.NewProc("GetSystemMetrics")
+	procLoadCursorW                   = user32.NewProc("LoadCursorW")
+	procGetDC                         = user32.NewProc("GetDC")
+	procReleaseDC                     = user32.NewProc("ReleaseDC")
+	procUpdateLayeredWindow           = user32.NewProc("UpdateLayeredWindow")
+	procSetProcessDpiAwarenessContext = user32.NewProc("SetProcessDpiAwarenessContext")
+	procSetProcessDPIAware            = user32.NewProc("SetProcessDPIAware")
+	procCreatePopupMenu               = user32.NewProc("CreatePopupMenu")
+	procAppendMenuW                   = user32.NewProc("AppendMenuW")
+	procTrackPopupMenuEx              = user32.NewProc("TrackPopupMenuEx")
+	procDestroyMenu                   = user32.NewProc("DestroyMenu")
+	procSetForegroundWindow           = user32.NewProc("SetForegroundWindow")
 
 	procCreateCompatibleDC = gdi32.NewProc("CreateCompatibleDC")
 	procDeleteDC           = gdi32.NewProc("DeleteDC")
@@ -81,16 +97,13 @@ const (
 
 	WM_DESTROY     = 0x0002
 	WM_PAINT       = 0x000F
-	WM_QUIT        = 0x0012
+	WM_TIMER       = 0x0113
+	WM_QUIT        = 0x0012 // GetMessageW reports it by returning 0
 	WM_MOUSEMOVE   = 0x0200
 	WM_LBUTTONDOWN = 0x0201
 	WM_LBUTTONUP   = 0x0202
 	WM_RBUTTONDOWN = 0x0204
 	WM_NULL        = 0x0000
-
-	PM_REMOVE           = 1
-	QS_ALLINPUT         = 0x04FF
-	MWMO_INPUTAVAILABLE = 0x0004
 
 	ULW_ALPHA      = 0x00000002
 	AC_SRC_OVER    = 0
@@ -108,7 +121,6 @@ const (
 	HWND_TOPMOST   = ^uintptr(0) // -1
 	SWP_NOSIZE     = 0x0001
 	SWP_NOACTIVATE = 0x0010
-	SWP_SHOWWINDOW = 0x0040
 
 	IDC_ARROW = 32512
 
@@ -121,6 +133,14 @@ const (
 
 	SM_CXSCREEN = 0
 	SM_CYSCREEN = 1
+
+	// timerIDFrame is the SetTimer id of the 60 FPS frame tick.
+	timerIDFrame = 1
+
+	// dpiAwarenessContextPerMonitorV2 is the opaque
+	// DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 handle (as a uintptr
+	// this is the two's-complement of -4).
+	dpiAwarenessContextPerMonitorV2 = ^uintptr(3)
 
 	menuSteal = 1
 	menuAFK   = 2
@@ -185,12 +205,47 @@ type blendFunc struct {
 	AlphaFormat         byte
 }
 
+// engine carries the per-frame render state between Run (which owns the
+// GDI resources) and the WM_TIMER tick, which fires inside the message
+// pump on the same locked OS thread.
+type engine struct {
+	pet    *Pet
+	bounds Bounds
+
+	hwnd      uintptr
+	hdcScreen uintptr
+	hdcMem    uintptr
+	bits      unsafe.Pointer
+	frame     []byte
+
+	blend   blendFunc
+	dstPos  point
+	dstSize size
+	srcPos  point
+
+	last       time.Time
+	boundsTick int
+}
+
+// ui is the live engine, published by Run before the message pump starts
+// and read by wndProc's WM_TIMER case (same thread, so no synchronization).
+var ui *engine
+
 // Run launches the pet and blocks until the user picks Exit. It must be
 // called on the main goroutine; the engine locks its own OS thread for the
 // message pump.
 func Run() error {
+	// HWNDs have strict thread affinity: if the Go scheduler migrates this
+	// goroutine to another OS thread, SetWindowPos and UpdateLayeredWindow
+	// silently fail to move the window. Lock the thread for the whole
+	// lifetime of the message loop — this must stay the very first line.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+
+	// Opt into physical-pixel coordinates BEFORE any window, cursor or
+	// screen-metrics call, so GetCursorPos and SetWindowPos speak the same
+	// coordinate space on 125%/150% scaled Windows laptops.
+	enableProcessDPIAwareness()
 
 	bounds := queryBounds()
 	p := New(bounds)
@@ -226,6 +281,18 @@ func Run() error {
 	if hwnd == 0 {
 		return fmt.Errorf("CreateWindowExW failed: %v", errWindows)
 	}
+
+	// ── 60 FPS frame tick: SetTimer right after CreateWindowExW ──
+	// A ~16ms user timer (id 1, no callback proc) wakes the blocking
+	// GetMessage pump below with WM_TIMER, and every frame — cursor
+	// sample, physics step, render, UpdateLayeredWindow, SetWindowPos —
+	// runs synchronously inside wndProc on this locked UI thread. That
+	// guarantees deterministic movement on every Windows 10/11 machine:
+	// the pump can never block without a timer, and no goroutine ever
+	// calls SetWindowPos across threads.
+	procSetTimer.Call(hwnd, timerIDFrame, 16, 0)
+	defer procKillTimer.Call(hwnd, timerIDFrame)
+
 	procShowWindow.Call(hwnd, SW_SHOWNOACTIVATE)
 
 	// ── 96x96 32-bit ARGB top-down DIB section ──
@@ -257,90 +324,106 @@ func Run() error {
 	oldBmp, _, _ := procSelectObject.Call(hdcMem, hBmp)
 	defer procDeleteObject.Call(oldBmp)
 
-	blend := blendFunc{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA}
-	dstPos := point{}
-	dstSize := size{SpriteSize, SpriteSize}
-	srcPos := point{0, 0}
+	ui = &engine{
+		pet:       p,
+		bounds:    bounds,
+		hwnd:      hwnd,
+		hdcScreen: hdcScreen,
+		hdcMem:    hdcMem,
+		bits:      bitsPtr,
+		frame:     make([]byte, SpriteSize*SpriteSize*4),
+		blend:     blendFunc{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA},
+		dstSize:   size{SpriteSize, SpriteSize},
+		srcPos:    point{0, 0},
+		last:      time.Now(),
+	}
 
-	frame := make([]byte, SpriteSize*SpriteSize*4)
-	last := time.Now()
-	boundsTick := 0
-
-	// ── 60 FPS game loop (messages + simulation on one thread) ──
+	// ── Message pump: blocks until WM_QUIT; the frame timer wakes it
+	// every ~16ms, so blocking here never stalls the animation. ──
+	var m msg
 	for {
-		// Drain all pending messages first.
-		var m msg
-		for {
-			ret, _, _ := procPeekMessageW.Call(
-				uintptr(unsafe.Pointer(&m)), 0, 0, 0, PM_REMOVE,
-			)
-			if ret == 0 {
-				break
-			}
-			if m.Message == WM_QUIT {
-				procDestroyWindow.Call(hwnd)
-				return nil
-			}
-			procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
-			procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
+		ret, _, _ := procGetMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if ret == 0 { // WM_QUIT posted by WM_DESTROY: clean exit
+			return nil
 		}
-
-		now := time.Now()
-		dt := now.Sub(last)
-		last = now
-
-		// Refresh screen metrics every ~2s (taskbar moves, DPI changes).
-		boundsTick++
-		if boundsTick%120 == 0 {
-			bounds = queryBounds()
+		if ret == ^uintptr(0) { // -1: GetMessageW itself failed
+			return fmt.Errorf("GetMessageW failed: %v", errWindows)
 		}
+		procTranslateMessage.Call(uintptr(unsafe.Pointer(&m)))
+		procDispatchMessageW.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}
 
-		mx, my, ok := cursorPos()
-		if !ok {
-			mx, my = p.lastMX, p.lastMY
+// enableProcessDPIAwareness declares the process DPI-aware so GetCursorPos
+// and SetWindowPos agree on physical screen pixels: without it, a
+// DPI-virtualized process gets GetCursorPos in physical pixels while its
+// windows are scaled (or vice versa), and the ghost lands offset on
+// 125%/150% scaled laptops. Per-monitor-v2 is preferred (Windows 10
+// 1703+), with the Vista-era SetProcessDPIAware as fallback.
+func enableProcessDPIAwareness() {
+	if procSetProcessDpiAwarenessContext.Find() == nil {
+		if ret, _, _ := procSetProcessDpiAwarenessContext.Call(dpiAwarenessContextPerMonitorV2); ret != 0 {
+			return
 		}
-		p.Update(dt, MouseState{X: mx, Y: my}, bounds)
+	}
+	procSetProcessDPIAware.Call()
+}
 
-		// Execute the cursor-thief's SetCursorPos command, if any.
-		if warp := p.TakeCursorWarp(); warp.OK {
-			procSetCursorPos.Call(
-				uintptr(int32(warp.X)), uintptr(int32(warp.Y)),
-			)
-		}
+// frameTick is the 60 FPS body of the game loop. It runs synchronously
+// inside WM_TIMER, on the locked UI thread that owns the window.
+func (e *engine) frameTick() {
+	now := time.Now()
+	dt := now.Sub(e.last)
+	e.last = now
 
-		// Render + blit + move in a single UpdateLayeredWindow call.
-		img := Render(p)
-		argbToBgra(img.Pix, frame)
-		copyFrame(frame, bitsPtr)
-		dstPos.X = int32(p.X) - SpriteSize/2
-		dstPos.Y = int32(p.Y) - SpriteSize/2
-		procUpdateLayeredWindow.Call(
-			hwnd,
-			hdcScreen,
-			uintptr(unsafe.Pointer(&dstPos)),
-			uintptr(unsafe.Pointer(&dstSize)),
-			hdcMem,
-			uintptr(unsafe.Pointer(&srcPos)),
-			0, // no color key: per-pixel alpha only
-			uintptr(unsafe.Pointer(&blend)),
-			ULW_ALPHA,
-		)
-		// Hard-guarantee the screen position on EVERY single frame, keeping
-		// the ghost topmost without stealing focus or resizing. This is the
-		// authoritative move; ULW's pptDst alone is not reliable everywhere.
-		procSetWindowPos.Call(
-			hwnd,
-			HWND_TOPMOST,
-			uintptr(dstPos.X), uintptr(dstPos.Y),
-			0, 0,
-			SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW,
-		)
+	// Refresh screen metrics every ~2s (taskbar moves, DPI changes).
+	e.boundsTick++
+	if e.boundsTick%120 == 0 {
+		e.bounds = queryBounds()
+	}
 
-		// Pace the loop at ~60 FPS while staying responsive to input.
-		procMsgWaitForMultiple.Call(
-			0, 0, 15, QS_ALLINPUT, MWMO_INPUTAVAILABLE,
+	mx, my, ok := cursorPos()
+	if !ok {
+		mx, my = e.pet.lastMX, e.pet.lastMY
+	}
+	e.pet.Update(dt, MouseState{X: mx, Y: my}, e.bounds)
+
+	// Execute the cursor-thief's SetCursorPos command, if any.
+	if warp := e.pet.TakeCursorWarp(); warp.OK {
+		procSetCursorPos.Call(
+			uintptr(int32(warp.X)), uintptr(int32(warp.Y)),
 		)
 	}
+
+	// Render + blit + move in a single UpdateLayeredWindow call.
+	img := Render(e.pet)
+	argbToBgra(img.Pix, e.frame)
+	copyFrame(e.frame, e.bits)
+	e.dstPos.X = int32(e.pet.X) - SpriteSize/2
+	e.dstPos.Y = int32(e.pet.Y) - SpriteSize/2
+	procUpdateLayeredWindow.Call(
+		e.hwnd,
+		e.hdcScreen,
+		uintptr(unsafe.Pointer(&e.dstPos)), // pptDst: authoritative position
+		uintptr(unsafe.Pointer(&e.dstSize)),
+		e.hdcMem,
+		uintptr(unsafe.Pointer(&e.srcPos)),
+		0, // no color key: per-pixel alpha only
+		uintptr(unsafe.Pointer(&e.blend)),
+		ULW_ALPHA,
+	)
+	// Hard-guarantee the screen position on EVERY single frame with the
+	// same (winX, winY) just passed as UpdateLayeredWindow's pptDst,
+	// keeping the ghost topmost without stealing focus or resizing. This
+	// is the authoritative move; ULW's pptDst alone is not reliable
+	// everywhere.
+	procSetWindowPos.Call(
+		e.hwnd,
+		HWND_TOPMOST,
+		uintptr(e.dstPos.X), uintptr(e.dstPos.Y),
+		0, 0,
+		SWP_NOSIZE|SWP_NOACTIVATE,
+	)
 }
 
 // copyFrame copies the prepared BGRA frame into the DIB bits. The DIB
@@ -421,6 +504,14 @@ var (
 
 func wndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
 	switch uint32(msg) {
+	case WM_TIMER:
+		// The 60 FPS frame tick (timer id 1): sample the cursor, step the
+		// physics, render into the DIB and move the window — all here, on
+		// the locked UI thread that owns the window.
+		if ui != nil && wparam == timerIDFrame {
+			ui.frameTick()
+		}
+		return 0
 	case WM_LBUTTONDOWN:
 		procSetCapture.Call(hwnd)
 		if activePet != nil {
