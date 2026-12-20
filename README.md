@@ -1,6 +1,6 @@
 <div align="center">
 
-# 👻 GhostOperator (GO) v1.0
+# 👻 GhostOperator (GO) v1.5.0-alpha
 **The High-Performance Visual Automation Agent for Desktop Ecosystems**  
 [![License: MIT](https://img.shields.io/badge/License-MIT-purple.svg)](https://opensource.org/licenses/MIT)
 [![Go Report Card](https://goreportcard.com/badge/github.com/TheAngelNerozzi/ghostoperator)](https://goreportcard.com/report/github.com/TheAngelNerozzi/ghostoperator)
@@ -17,6 +17,9 @@ GhostOperator is a highly optimized, fully open-source autonomous agent designed
 ## 🚀 Features
 
 - 🧠 **Ollama Integration**: Reasoning-powered automation parsing using local models like Moondream.
+- 🔌 **Native MCP Server (`ghost --mcp`)**: Exposes GhostOperator as a Model Context Protocol tool provider over stdio for **Claude Code**, **Cursor** and **Windsurf** — zero external daemons, pure JSON-RPC 2.0.
+- 💤 **Simulation / Fallback Mode**: On a fresh machine without Ollama, the binary *never panics or silently closes*: it logs a friendly warning, boots the dashboard anyway and reports `"ollama_connected": false` on `/api/health` so the UI can show a clean setup banner.
+- 📦 **Fully Self-Contained Binary**: The dashboard HTML/CSS/JS is compiled into the executable via `go:embed` and served with `http.FS` — move `ghost.exe` to `Downloads`, `Desktop` or a USB stick and it still works with zero external asset dependencies.
 - ⚡ **PhantomPulse™ Engine**: Ultra-fast image compression and grid resolution adaptation that adjusts dynamically to your hardware.
 - 🐢 **Native Hardware Fallback**: A built-in adaptive mechanism that accurately detects slow or weak core CPUs, increasing operation budgets and decoupling execution limits automatically to prevent crashes.
 - 🎯 **Grid Vision System™**: Alphanumeric coordinate mapping for sub-pixel precision and native smart actions (`DOUBLE_CLICK`, `CLICK`, `TYPE`).
@@ -26,11 +29,12 @@ GhostOperator is a highly optimized, fully open-source autonomous agent designed
 ## 🏗 Architecture Focus
 
 Built explicitly without heavy CGO linkages to keep it 100% portable:
-- `/cmd/ghost`: Core executable and CLI orchestration bindings.
+- `/cmd/ghost`: Core executable and CLI orchestration bindings (`--mcp` flag included).
 - `/internal/vision`: Vision engine capable of compressing arrays seamlessly and Grid System rendering.
-- `/internal/automation`: Precise mechanical input simulation via OS system calls.
-- `/internal/llm`: The localized Reasoning client routing to Ollama APIs.
-- `/pkg/ui`: HTML/JS Dashboard with local state persistence configurations (`config.json`).
+- `/internal/automation`: Precise mechanical input simulation via OS system calls (Ghost Glide™).
+- `/internal/llm`: The localized Reasoning client routing to Ollama APIs, with strict loopback/SSRF validation.
+- `/internal/mcp`: Native Model Context Protocol server (JSON-RPC 2.0 over stdio).
+- `/pkg/ui`: Embedded HTML/CSS/JS Dashboard (`go:embed`) with local state persistence configurations (`config.json`).
 
 ---
 
@@ -59,6 +63,20 @@ All platforms can perform a quick installation wizard:
 git clone https://github.com/TheAngelNerozzi/ghostoperator
 cd ghostoperator
 ```
+
+### <img src="https://upload.wikimedia.org/wikipedia/commons/4/48/Markdown-mark.svg" height="20" align="absmiddle" /> Clean Build (all platforms)
+
+The binary is 100% Go (`CGO_ENABLED=0`) and bundles all dashboard assets, so it runs from **any folder** with zero external file dependencies:
+
+```powershell
+# Windows
+CGO_ENABLED=0 go build -ldflags "-s -w" -o ghost.exe ./cmd/ghost
+
+# macOS / Linux
+CGO_ENABLED=0 go build -ldflags "-s -w" -o ghost ./cmd/ghost
+```
+
+> **v1.5.0-alpha note:** you can copy `ghost.exe` to `Downloads`, `Desktop` or a USB drive — the HTTP dashboard (`127.0.0.1:7474`) is served from assets compiled into the binary via `go:embed`, never from disk paths.
 
 ### <img src="https://upload.wikimedia.org/wikipedia/commons/4/48/Markdown-mark.svg" height="20" align="absmiddle" /> Platform Binaries
 *GhostOperator automatically asks to install **Moondream 1.8B** (~940MB, ultra-lightweight and efficient for modern CPUs/integrative GPUs) during initial setup!*
@@ -130,6 +148,53 @@ For generic OS navigation, browser usage, or dismissing popups, simply phrase it
 
 ---
 
+## 🔌 MCP — Use GhostOperator inside Claude Code, Cursor & Windsurf
+
+v1.5.0-alpha ships a native **Model Context Protocol (MCP)** server speaking JSON-RPC 2.0 over stdio. One line, no daemon, no config file wrangling:
+
+```bash
+claude mcp add ghostoperator ghost.exe --mcp
+```
+
+For **Cursor** / **Windsurf**, add the same command shape to `mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ghostoperator": {
+      "command": "ghost.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+### Exposed MCP tools
+
+| Tool | Description |
+| :--- | :--- |
+| `visual_inspect_and_act` | Captures the screen, applies the alphanumeric **Grid Vision** overlay (A1..Z50), queries the local VLM (`moondream` via Ollama) and executes organic **CORDIC Bézier** mouse/keyboard actions through the Ghost Glide engine. Supports `intent`, optional `grid_density` override and `dry_run`. |
+| `get_visual_status` | Returns the hardware profile, screen resolution, active grid density, Ollama connectivity and the last mission telemetry. |
+
+Protocol guarantees:
+- When `--mcp` is passed, all banners/logs are routed to **stderr** and JSON-RPC responses own **stdout**, so the protocol stream is never corrupted.
+- If Ollama is unreachable, `visual_inspect_and_act` degrades gracefully: it returns grid diagnostics in **Simulation / Fallback mode** and never synthesizes input.
+
+---
+
+## 💤 Simulation / Fallback Mode
+
+On a fresh machine — no Ollama installed, `moondream` missing, or the service stopped — GhostOperator v1.5.0-alpha **never panics and never silently closes**:
+
+1. A clear, friendly warning is printed to stdout (and streamed to the dashboard SSE logs).
+2. The web dashboard still boots on `http://127.0.0.1:7474` in **Simulation / Fallback Mode**.
+3. `/api/health` exposes `"ollama_connected": false` (plus `"mode": "simulation"`), so the UI renders a clean setup banner with the exact fix: install Ollama → `ollama pull moondream`.
+4. Missions requested while offline run a hardware-only diagnostic (screen resolution + Grid Vision overlay, **no input actions are synthesized**).
+
+Configuration is equally defensive: the user config directory is created with `os.MkdirAll(..., 0700)` and `config.json` is written with `0600` permissions.
+
+---
+
 ## 🧪 Testing and CI
 
 We value clean code and robust mechanics. GhostOperator is rigorously tested over 80% coverage on internal modules:
@@ -144,8 +209,16 @@ go test ./internal/core/... -bench=.
 
 ## 🤝 Roadmap (v2.0 Beta Planning)
 - [ ] Integration with multi-step reasoning models via LangChain/Go.
-- [ ] Adding native `libxdo` for Linux and `CGEvent` for MacOS core.
 - [ ] Full memory tracking for cross-app session retention.
+
+## 🫱 Help Wanted — Native Input Bindings
+
+The engine architecture is 100% cross-platform, but the low-level input bindings need platform experts:
+
+- **🍎 macOS**: Native `CoreGraphics` (`CGEventPost`) bindings in `internal/automation/executor_darwin.go` and `internal/machine/darwin.go` to replace the current logging stubs.
+- **🐧 Linux**: `XTest` (`Xlib`) / `libinput` bindings in `internal/automation/executor_linux.go` and `internal/machine/linux.go` for real X11/Wayland cursor control.
+
+If you know either stack, open a PR — the MCP tools and the PhantomPulse pipeline are already wired end-to-end and will light up automatically once the bindings land.
 
 <br>
 
